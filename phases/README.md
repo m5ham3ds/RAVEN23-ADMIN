@@ -217,3 +217,8 @@ The owner explicitly approved the cross-repository implementation on 25 December
 Backend implementation: `RAVEN23-BACKEND` commit `d1f5ec65ce9f19bb84fd30b2c6067abc2cfccbd1`. ADMIN Flutter source changes add `google_sign_in 7.1.1`, the separate Google ID-token client, Google sign-in UI, and first-login authenticator setup. The ADMIN app ID remains `com.m5ham3ds.raven23admin`.
 
 Do not claim live access yet: Backend CI and ADMIN CI must pass on their final SHAs; then a separately authorized deployment/migration must occur, the first owner must be bootstrapped from the server CLI, and Google Android OAuth must be registered for ADMIN's stable signing SHA-1. The primary `RAVEN23` app repository remains unchanged.
+
+
+### Phase19 UI completion — scoped administrator grants
+
+The ADMIN client now provides a grant form in the Administrators section for an existing verified RAVEN23 email, a selectable server-defined permission set, and an explicit revoke confirmation for non-owner memberships. It sends membership changes to the protected `POST/DELETE /api/v1/admin/administrators` endpoints. No new account/password is created. User must use their existing RAVEN23 identity and set up their own TOTP before the first admin session. This UI addition is part of the latest ADMIN commit; CI acceptance is pending.

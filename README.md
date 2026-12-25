@@ -54,3 +54,6 @@ The generated Android application ID is `com.m5ham3ds.raven23admin`. The API URL
 The current foundation includes bilingual Arabic/English UI, responsive navigation, RAVEN23 theme and typography, secure token storage, strict admin-only request paths, same-account email/password and Google sign-in, first-use TOTP enrollment, session revalidation, permission-aware sections, focused unit tests, and selectable single-ABI Android CI builds. Google Android sign-in for distributed ADMIN APKs additionally requires the ADMIN package's Android OAuth client and the SHA-1 of a stable signing certificate.
 
 User management, announcements, release policy, runtime settings, administrator invitations, and audit records are represented by the client/API contract. Their live data and write operations remain unavailable until matching backend endpoints exist.
+
+
+The Administrators section includes a permission-scoped grant form for existing verified RAVEN23 accounts and a revoke action for non-owner memberships. Granting access does not create a user or send a password; the recipient signs in with their existing RAVEN23 email/password or linked Google identity and enrolls their own authenticator before receiving an ADMIN session.

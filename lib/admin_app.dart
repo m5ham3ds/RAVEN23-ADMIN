@@ -123,6 +123,8 @@ class AdminApiClient {
   Future<dynamic> postAdmin(String path, {Object? data}) =>
       _request('POST', path, data: data);
 
+  Future<dynamic> deleteAdmin(String path) => _request('DELETE', path);
+
   Future<dynamic> _request(String method, String path,
       {Object? data, Map<String, dynamic>? queryParameters}) async {
     final safePath = validateAdminPath(path);
@@ -467,6 +469,40 @@ class AdminAppController extends ChangeNotifier {
       isBusy = false;
       notifyListeners();
     }
+  }
+
+  Future<void> grantAdministrator({
+    required String email,
+    required List<String> permissions,
+  }) async {
+    if (!can('admins.invite')) {
+      throw const AdminApiException('Administrator grant permission is required.');
+    }
+    if (email.trim().isEmpty || permissions.isEmpty) {
+      throw const AdminApiException('Enter an existing RAVEN23 email and select at least one permission.');
+    }
+    final client = apiClient;
+    if (client == null) {
+      throw const AdminApiException('The administrator API is not configured.');
+    }
+    await client.postAdmin(
+      'admin/administrators',
+      data: {
+        'email': email.trim(),
+        'permissions': permissions.toSet().toList(),
+      },
+    );
+  }
+
+  Future<void> revokeAdministrator(String membershipId) async {
+    if (!can('admins.revoke')) {
+      throw const AdminApiException('Administrator revoke permission is required.');
+    }
+    final client = apiClient;
+    if (client == null) {
+      throw const AdminApiException('The administrator API is not configured.');
+    }
+    await client.deleteAdmin('admin/administrators/$membershipId');
   }
 
   Future<dynamic> loadResource(
@@ -1213,6 +1249,37 @@ class _AdminResourcePage extends StatefulWidget {
 
 class _AdminResourcePageState extends State<_AdminResourcePage> {
   late Future<dynamic> _future;
+  final TextEditingController _administratorEmail = TextEditingController();
+  final Set<String> _administratorPermissions = {'dashboard.read'};
+  bool _grantingAdministrator = false;
+
+  static const _grantablePermissions = <String>[
+    'dashboard.read',
+    'users.read',
+    'users.suspend',
+    'users.restore',
+    'users.sessions.revoke',
+    'notifications.read',
+    'notifications.publish',
+    'releases.read',
+    'releases.publish',
+    'releases.block',
+    'releases.restore',
+    'config.read',
+    'config.write',
+    'system.maintenance',
+    'admins.read',
+    'admins.invite',
+    'admins.update_permissions',
+    'admins.revoke',
+    'audit.read',
+  ];
+
+  @override
+  void dispose() {
+    _administratorEmail.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -1264,6 +1331,9 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                 style: const TextStyle(color: _muted),
               ),
               const SizedBox(height: 20),
+              if (widget.endpoint == 'admin/administrators' &&
+                  state.can('admins.invite'))
+                _administratorGrantCard(context, state),
               if (!allowed)
                 _EmptyState(
                   icon: Icons.lock_outline,
@@ -1314,6 +1384,142 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         );
       },
     );
+  }
+
+  Widget _administratorGrantCard(
+    BuildContext context,
+    AdminAppController state,
+  ) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              adminText(context, 'منح صلاحية ADMIN لحساب موجود', 'Grant ADMIN access to an existing account'),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              adminText(
+                context,
+                'أدخل البريد الذي سجّل به المستخدم في RAVEN23. لن يتم إنشاء حساب أو كلمة مرور جديدة.',
+                'Enter the email the user already uses in RAVEN23. No new account or password is created.',
+              ),
+              style: const TextStyle(color: _muted, height: 1.4),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _administratorEmail,
+              enabled: !_grantingAdministrator,
+              onChanged: (_) => setState(() {}),
+              keyboardType: TextInputType.emailAddress,
+              textDirection: TextDirection.ltr,
+              decoration: InputDecoration(
+                labelText: adminText(context, 'بريد حساب RAVEN23', 'RAVEN23 account email'),
+                prefixIcon: const Icon(Icons.alternate_email),
+              ),
+            ),
+            const SizedBox(height: 8),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: Text(
+                adminText(
+                  context,
+                  'الصلاحيات (${_administratorPermissions.length} محددة)',
+                  'Permissions (${_administratorPermissions.length} selected)',
+                ),
+              ),
+              children: [
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      for (final permission in _grantablePermissions)
+                        FilterChip(
+                          label: Text(permission),
+                          selected: _administratorPermissions.contains(permission),
+                          onSelected: _grantingAdministrator
+                              ? null
+                              : (selected) {
+                                  setState(() {
+                                    if (selected) {
+                                      _administratorPermissions.add(permission);
+                                    } else {
+                                      _administratorPermissions.remove(permission);
+                                    }
+                                  });
+                                },
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: _grantingAdministrator ||
+                      _administratorEmail.text.trim().isEmpty ||
+                      _administratorPermissions.isEmpty
+                  ? null
+                  : () => _grantAdministrator(context, state),
+              icon: _grantingAdministrator
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.admin_panel_settings_outlined),
+              label: Text(
+                adminText(context, 'منح الصلاحيات', 'Grant permissions'),
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: _accent,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _grantAdministrator(
+    BuildContext context,
+    AdminAppController state,
+  ) async {
+    setState(() => _grantingAdministrator = true);
+    try {
+      await state.grantAdministrator(
+        email: _administratorEmail.text,
+        permissions: _administratorPermissions.toList(),
+      );
+      _administratorEmail.clear();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            adminText(context, 'تم منح الصلاحيات للحساب الموجود.', 'Administrator access was granted to the existing account.'),
+          ),
+        ),
+      );
+      await _refresh();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    } finally {
+      if (mounted) setState(() => _grantingAdministrator = false);
+    }
   }
 
   Widget _renderData(BuildContext context, dynamic raw) {
@@ -1400,6 +1606,15 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                     'created_at',
                     'build',
                   ])),
+                  trailing: widget.endpoint == 'admin/administrators' &&
+                          context.read<AdminAppController>().can('admins.revoke') &&
+                          item['role']?.toString() != 'owner'
+                      ? IconButton(
+                          tooltip: adminText(context, 'إلغاء الصلاحية', 'Revoke access'),
+                          onPressed: () => _confirmRevokeAdministrator(context, item),
+                          icon: const Icon(Icons.person_remove_alt_1_outlined),
+                        )
+                      : null,
                 ),
               ),
         ],
@@ -1415,6 +1630,57 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         'The endpoint returned no displayable records.',
       ),
     );
+  }
+
+  Future<void> _confirmRevokeAdministrator(
+    BuildContext context,
+    Map<dynamic, dynamic> item,
+  ) async {
+    final membershipId = item['id']?.toString() ?? '';
+    if (membershipId.isEmpty || item['role']?.toString() == 'owner') return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(adminText(dialogContext, 'إلغاء صلاحية المشرف؟', 'Revoke administrator access?')),
+        content: Text(
+          adminText(
+            dialogContext,
+            'سيتم إيقاف عضوية هذا الحساب وإلغاء جميع جلساته الإدارية الحالية.',
+            'This disables the membership and revokes all of its active admin sessions.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(adminText(dialogContext, 'رجوع', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: _accent),
+            child: Text(adminText(dialogContext, 'إلغاء الصلاحية', 'Revoke')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await context.read<AdminAppController>().revokeAdministrator(membershipId);
+      if (!mounted) return;
+      await _refresh();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(adminText(context, 'تم إلغاء صلاحية المشرف.', 'Administrator access was revoked.')),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
   }
 
   String _metricLabel(String key) {
