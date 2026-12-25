@@ -68,3 +68,13 @@ Before installing the new artifact, uninstall an older ADMIN APK signed by the p
 - Google OAuth code/client: implemented; actual Google login remains blocked until the Android OAuth client above is registered in Google Cloud and then tested on device.
 - ADMIN MFA: owner will enroll TOTP during first successful login.
 - Main `RAVEN23` app repository: untouched.
+
+
+## Phase21 — Optional MFA, operational pages and Google repeat-login cleanup — 26 December 2026
+
+- The backend now issues a direct admin session when the membership has MFA disabled; it does not create a challenge or return a TOTP seed. Enabled MFA memberships continue to require verification.
+- Flutter accepts the direct `token + admin` response, stores the token in secure storage, and opens the admin shell immediately. The TOTP view is shown only when the server explicitly returns an enabled-MFA challenge.
+- App logout now signs out from Google's Credential Manager as well as revoking the independent ADMIN session. The pre-auth stale-state cleanup is retained.
+- The UI now has permission-aware user/audit search, dashboard/notification metrics, read-only runtime health details, and a real Android release draft/publish/block/restore workflow.
+- Backend Phase21 operational endpoints: overview, user search, notification outbox summaries, runtime diagnostics, audit logs and release catalog. Push delivery remains disabled under D-050/D-051. Release catalog entries are not consumed by the primary app yet; the primary app repository remains untouched.
+- ADMIN CI and on-device Google OAuth remain separate acceptance gates. The Android OAuth registration must match package `com.m5ham3ds.raven23admin` and the actual installed APK signing SHA-1.

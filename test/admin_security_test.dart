@@ -1,7 +1,73 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:raven23_admin/admin_app.dart';
 
+class _MemoryAdminTokenStore implements AdminTokenStore {
+  String? token;
+
+  @override
+  Future<String?> read() async => token;
+
+  @override
+  Future<void> write(String value) async => token = value;
+
+  @override
+  Future<void> clear() async => token = null;
+}
+
+class _JsonResponseAdapter implements HttpClientAdapter {
+  _JsonResponseAdapter(this.body);
+
+  final String body;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return ResponseBody.fromString(
+      body,
+      200,
+      headers: {Headers.contentTypeHeader: ['application/json']},
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 void main() {
+  group('ADMIN authentication response contracts', () {
+    test('stores a direct admin session when optional MFA is disabled', () async {
+      final token = List.filled(64, 'a').join();
+      final store = _MemoryAdminTokenStore();
+      final dio = Dio(BaseOptions(baseUrl: 'https://raven23-backend.onrender.com/api/v1/'));
+      dio.httpClientAdapter = _JsonResponseAdapter(
+        '{"success":true,"mfa_required":false,"token":"$token","admin":{"id":"1","display_name":"Owner","email":"owner@example.test","role":"owner","permissions":[]}}',
+      );
+      final repository = AdminAuthRepository(
+        apiClient: AdminApiClient(
+          baseUri: AdminEnvironment.parseApiRoot(AdminEnvironment.defaultApiRoot)!,
+          tokenStore: store,
+          dio: dio,
+        ),
+        tokenStore: store,
+      );
+
+      final result = await repository.beginLogin(
+        email: 'owner@example.test',
+        password: 'not-recorded',
+      );
+
+      expect(result.id, isEmpty);
+      expect(result.setupSecret, isNull);
+      expect(result.session?.email, 'owner@example.test');
+      expect(result.session?.isOwner, isTrue);
+      expect(await store.read(), token);
+    });
+  });
+
   group('ADMIN security client contracts', () {
     test('defaults to the live RAVEN23 backend API root', () {
       expect(

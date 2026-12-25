@@ -221,10 +221,13 @@ class AdminLoginChallenge {
   const AdminLoginChallenge({
     required this.id,
     this.setupSecret,
+    this.session,
   });
 
+  // An empty ID means the server issued a direct session (MFA is disabled).
   final String id;
   final String? setupSecret;
+  final AdminSession? session;
 }
 
 class AdminAuthRepository {
@@ -263,7 +266,7 @@ class AdminAuthRepository {
     return _parseChallenge(raw);
   }
 
-  AdminLoginChallenge _parseChallenge(dynamic raw) {
+  Future<AdminLoginChallenge> _parseChallenge(dynamic raw) async {
     final data = _unwrap(raw);
     final challenge = _asMap(data['challenge']);
     final challengeId =
@@ -273,9 +276,29 @@ class AdminAuthRepository {
     final setupRequired = data['mfa_setup_required'] == true;
     final setupSecret = (data['mfa_setup_secret'] ?? '').toString().trim();
 
-    if (!requiredMfa || challengeId.isEmpty) {
+    // Optional-MFA accounts receive a direct, independently scoped admin
+    // session after server-side password/Google and membership validation.
+    if (!requiredMfa) {
+      final token = (data['token'] ?? '').toString();
+      final admin = _asMap(data['admin']);
+      if (token.isEmpty || admin.isEmpty) {
+        throw const FormatException(
+          'The server did not return a complete administrator session.',
+        );
+      }
+      final session = AdminSession.fromJson(admin);
+      if (session.id.isEmpty || session.email.isEmpty) {
+        throw const FormatException(
+          'The server returned an incomplete administrator identity.',
+        );
+      }
+      await _tokenStore.write(token);
+      return AdminLoginChallenge(id: '', session: session);
+    }
+
+    if (challengeId.isEmpty) {
       throw const FormatException(
-        'The server did not return the required administrator MFA challenge.',
+        'The server did not return a valid administrator MFA challenge.',
       );
     }
     if (setupRequired && setupSecret.isEmpty) {
@@ -434,7 +457,8 @@ class AdminAppController extends ChangeNotifier {
         email: email,
         password: password,
       );
-      challengeId = challenge.id;
+      session = challenge.session;
+      challengeId = challenge.session == null ? challenge.id : null;
       mfaSetupSecret = challenge.setupSecret;
     } catch (error) {
       errorMessage = error.toString();
@@ -456,10 +480,17 @@ class AdminAppController extends ChangeNotifier {
     try {
       final idToken = await _googleIdentity.authenticate();
       final challenge = await authRepository!.beginGoogleLogin(idToken: idToken);
-      challengeId = challenge.id;
+      session = challenge.session;
+      challengeId = challenge.session == null ? challenge.id : null;
       mfaSetupSecret = challenge.setupSecret;
     } catch (error) {
-      errorMessage = error.toString();
+      final details = error.toString();
+      final likelyOAuthConfiguration = details.contains('[16]') ||
+          details.contains('Account reauth failed') ||
+          details.contains('GoogleSignInExceptionCode.canceled');
+      errorMessage = likelyOAuthConfiguration
+          ? 'تعذر إكمال تسجيل Google قبل الوصول إلى خادم RAVEN23. تحقق من OAuth Android للحزمة com.m5ham3ds.raven23admin وبصمة SHA-1 الخاصة بهذه النسخة، ثم أعد المحاولة.\\n$details'
+          : details;
     } finally {
       isBusy = false;
       notifyListeners();
@@ -525,6 +556,54 @@ class AdminAppController extends ChangeNotifier {
     await client.deleteAdmin('admin/administrators/$membershipId');
   }
 
+  Future<void> createRelease({
+    required String version,
+    required int buildNumber,
+    required String downloadUrl,
+    required String releaseNotes,
+    required bool forceUpdate,
+  }) async {
+    if (!can('releases.publish')) {
+      throw const AdminApiException('Release management permission is required.');
+    }
+    final client = apiClient;
+    if (client == null) {
+      throw const AdminApiException('The administrator API is not configured.');
+    }
+    await client.postAdmin(
+      'admin/releases',
+      data: {
+        'platform': 'android',
+        'channel': 'stable',
+        'version': version.trim(),
+        'build_number': buildNumber,
+        'download_url': downloadUrl.trim(),
+        'release_notes': releaseNotes.trim(),
+        'force_update': forceUpdate,
+      },
+    );
+  }
+
+  Future<void> updateReleaseStatus(String releaseId, String action) async {
+    const actions = {'publish', 'block', 'restore'};
+    if (!actions.contains(action)) {
+      throw const AdminApiException('Invalid release action.');
+    }
+    final permission = switch (action) {
+      'publish' => 'releases.publish',
+      'block' => 'releases.block',
+      _ => 'releases.restore',
+    };
+    if (!can(permission)) {
+      throw const AdminApiException('Release action permission is required.');
+    }
+    final client = apiClient;
+    if (client == null) {
+      throw const AdminApiException('The administrator API is not configured.');
+    }
+    await client.postAdmin('admin/releases/$releaseId/$action');
+  }
+
   Future<dynamic> loadResource(
     String endpoint, {
     required String permission,
@@ -549,6 +628,13 @@ class AdminAppController extends ChangeNotifier {
       await authRepository?.logout();
     } catch (_) {
       // Local token removal is guaranteed by the repository's finally block.
+    }
+    try {
+      // Clear Credential Manager's account relationship as well as the ADMIN
+      // bearer session so the next Google authentication is a fresh flow.
+      await _googleIdentity.signOut();
+    } catch (_) {
+      // A Google sign-out failure must not keep the administrator logged in.
     } finally {
       session = null;
       challengeId = null;
@@ -1270,8 +1356,16 @@ class _AdminResourcePage extends StatefulWidget {
 class _AdminResourcePageState extends State<_AdminResourcePage> {
   late Future<dynamic> _future;
   final TextEditingController _administratorEmail = TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _releaseVersion = TextEditingController();
+  final TextEditingController _releaseBuild = TextEditingController();
+  final TextEditingController _releaseUrl = TextEditingController();
+  final TextEditingController _releaseNotes = TextEditingController();
   final Set<String> _administratorPermissions = {'dashboard.read'};
+  String _searchQuery = '';
   bool _grantingAdministrator = false;
+  bool _creatingRelease = false;
+  bool _forceUpdate = false;
 
   static const _grantablePermissions = <String>[
     'dashboard.read',
@@ -1298,6 +1392,11 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
   @override
   void dispose() {
     _administratorEmail.dispose();
+    _searchController.dispose();
+    _releaseVersion.dispose();
+    _releaseBuild.dispose();
+    _releaseUrl.dispose();
+    _releaseNotes.dispose();
     super.dispose();
   }
 
@@ -1308,10 +1407,24 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
   }
 
   Future<dynamic> _load() {
+    final query = <String, dynamic>{
+      if (_searchQuery.isNotEmpty &&
+          (widget.endpoint == 'admin/users' || widget.endpoint == 'admin/audit-logs'))
+        'q': _searchQuery,
+      if (widget.endpoint == 'admin/users') 'per_page': 25,
+    };
     return context.read<AdminAppController>().loadResource(
           widget.endpoint,
           permission: widget.permission,
+          query: query.isEmpty ? null : query,
         );
+  }
+
+  void _applySearch() {
+    setState(() {
+      _searchQuery = _searchController.text.trim();
+      _future = _load();
+    });
   }
 
   Future<void> _refresh() async {
@@ -1351,9 +1464,15 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                 style: const TextStyle(color: _muted),
               ),
               const SizedBox(height: 20),
+              if (widget.endpoint == 'admin/users' ||
+                  widget.endpoint == 'admin/audit-logs')
+                _searchCard(context),
               if (widget.endpoint == 'admin/administrators' &&
                   state.can('admins.invite'))
                 _administratorGrantCard(context, state),
+              if (widget.endpoint == 'admin/releases' &&
+                  state.can('releases.publish'))
+                _releaseDraftCard(context, state),
               if (!allowed)
                 _EmptyState(
                   icon: Icons.lock_outline,
@@ -1404,6 +1523,307 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         );
       },
     );
+  }
+
+  Widget _searchCard(BuildContext context) {
+    final label = widget.endpoint == 'admin/users'
+        ? adminText(context, 'ابحث بالاسم أو البريد أو اسم المستخدم', 'Search name, email or username')
+        : adminText(context, 'ابحث بنوع العملية أو البريد', 'Search event or email');
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _searchController,
+                textDirection: TextDirection.ltr,
+                onSubmitted: (_) => _applySearch(),
+                decoration: InputDecoration(
+                  hintText: label,
+                  prefixIcon: const Icon(Icons.search),
+                  isDense: true,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filled(
+              tooltip: adminText(context, 'بحث', 'Search'),
+              onPressed: _applySearch,
+              icon: const Icon(Icons.search),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _releaseDraftCard(BuildContext context, AdminAppController state) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              adminText(context, 'إضافة إصدار Android', 'Add Android release'),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              adminText(
+                context,
+                'يُحفظ الإصدار كمسودة أولًا. النشر والحظر والاستعادة إجراءات منفصلة ومدققة.',
+                'A release is saved as a draft first. Publish, block and restore are separate audited actions.',
+              ),
+              style: const TextStyle(color: _muted, height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _releaseVersion,
+              enabled: !_creatingRelease,
+              decoration: InputDecoration(
+                labelText: adminText(context, 'رقم الإصدار', 'Version'),
+                hintText: '1.0.0',
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _releaseBuild,
+              enabled: !_creatingRelease,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: adminText(context, 'رقم البناء', 'Build number'),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _releaseUrl,
+              enabled: !_creatingRelease,
+              keyboardType: TextInputType.url,
+              textDirection: TextDirection.ltr,
+              decoration: InputDecoration(
+                labelText: adminText(context, 'رابط APK آمن HTTPS', 'HTTPS APK download URL'),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _releaseNotes,
+              enabled: !_creatingRelease,
+              minLines: 2,
+              maxLines: 5,
+              decoration: InputDecoration(
+                labelText: adminText(context, 'ملاحظات الإصدار', 'Release notes'),
+              ),
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _forceUpdate,
+              onChanged: _creatingRelease
+                  ? null
+                  : (value) => setState(() => _forceUpdate = value ?? false),
+              title: Text(
+                adminText(context, 'يتطلب تحديثًا إجباريًا', 'Mark as a mandatory update'),
+              ),
+            ),
+            FilledButton.icon(
+              onPressed: _creatingRelease ? null : () => _submitRelease(context, state),
+              icon: _creatingRelease
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Icon(Icons.add),
+              label: Text(adminText(context, 'حفظ كمسودة', 'Save draft')),
+              style: FilledButton.styleFrom(
+                backgroundColor: _accent,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _submitRelease(
+    BuildContext context,
+    AdminAppController state,
+  ) async {
+    final buildNumber = int.tryParse(_releaseBuild.text.trim());
+    if (_releaseVersion.text.trim().isEmpty ||
+        buildNumber == null ||
+        buildNumber < 1 ||
+        _releaseUrl.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            adminText(
+              context,
+              'أدخل رقم إصدار ورقم بناء صحيحًا ورابط HTTPS.',
+              'Enter a version, valid build number and HTTPS download URL.',
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _creatingRelease = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await state.createRelease(
+        version: _releaseVersion.text,
+        buildNumber: buildNumber,
+        downloadUrl: _releaseUrl.text,
+        releaseNotes: _releaseNotes.text,
+        forceUpdate: _forceUpdate,
+      );
+      _releaseVersion.clear();
+      _releaseBuild.clear();
+      _releaseUrl.clear();
+      _releaseNotes.clear();
+      _forceUpdate = false;
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text(adminText(context, 'حُفظ الإصدار كمسودة.', 'Release saved as a draft.'))),
+      );
+      await _refresh();
+    } catch (error) {
+      if (messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _creatingRelease = false);
+    }
+  }
+
+  Widget _recordCard(BuildContext context, Map<dynamic, dynamic> item) {
+    Widget? trailing;
+    final controller = context.read<AdminAppController>();
+    if (widget.endpoint == 'admin/administrators' &&
+        controller.can('admins.revoke') &&
+        item['role']?.toString() != 'owner') {
+      trailing = IconButton(
+        tooltip: adminText(context, 'إلغاء الصلاحية', 'Revoke access'),
+        onPressed: () => _confirmRevokeAdministrator(context, item),
+        icon: const Icon(Icons.person_remove_alt_1_outlined),
+      );
+    } else if (widget.endpoint == 'admin/releases') {
+      trailing = _releaseActionButton(context, item, controller);
+    }
+
+    final title = widget.endpoint == 'admin/users'
+        ? (item['name']?.toString().isNotEmpty == true
+            ? '${item['name']}  •  ${item['email'] ?? ''}'
+            : _firstField(item, const ['email', 'id']))
+        : widget.endpoint == 'admin/notifications'
+            ? '${item['notification_type'] ?? 'Notification'}  •  ${item['user_email'] ?? ''}'
+            : widget.endpoint == 'admin/audit-logs'
+                ? '${item['event'] ?? 'Event'}  •  ${item['actor'] ?? ''}'
+                : _firstField(item, const [
+                    'display_name',
+                    'name',
+                    'title',
+                    'email',
+                    'version',
+                    'event',
+                    'id',
+                  ]);
+    final subtitle = widget.endpoint == 'admin/users'
+        ? '${item['status'] ?? ''}  •  ${item['provider'] ?? ''}  •  ${adminText(context, 'الأجهزة', 'devices')}: ${item['devices_count'] ?? 0}'
+        : widget.endpoint == 'admin/notifications'
+            ? '${item['status'] ?? ''}  •  ${adminText(context, 'المحاولات', 'attempts')}: ${item['attempts'] ?? 0}  •  ${item['created_at'] ?? ''}'
+            : widget.endpoint == 'admin/audit-logs'
+                ? '${item['subject'] ?? ''}  •  ${item['created_at'] ?? ''}'
+                : _firstField(item, const [
+                    'status',
+                    'role',
+                    'platform',
+                    'value',
+                    'last_seen_at',
+                    'created_at',
+                    'build_number',
+                    'channel',
+                    'last_error_type',
+                  ]);
+
+    return Card(
+      child: ListTile(
+        leading: const CircleAvatar(
+          backgroundColor: _raised,
+          child: Icon(Icons.circle, size: 10, color: _accent),
+        ),
+        title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
+        subtitle: Text(subtitle, maxLines: 3, overflow: TextOverflow.ellipsis),
+        trailing: trailing,
+      ),
+    );
+  }
+
+  Widget? _releaseActionButton(
+    BuildContext context,
+    Map<dynamic, dynamic> item,
+    AdminAppController controller,
+  ) {
+    final status = item['status']?.toString();
+    final id = item['id']?.toString() ?? '';
+    String? action;
+    String? tooltip;
+    IconData? icon;
+    if (status == 'draft' && controller.can('releases.publish')) {
+      action = 'publish';
+      tooltip = adminText(context, 'نشر الإصدار', 'Publish release');
+      icon = Icons.publish;
+    } else if (status == 'published' && controller.can('releases.block')) {
+      action = 'block';
+      tooltip = adminText(context, 'حظر الإصدار', 'Block release');
+      icon = Icons.block;
+    } else if (status == 'blocked' && controller.can('releases.restore')) {
+      action = 'restore';
+      tooltip = adminText(context, 'استعادة الإصدار', 'Restore release');
+      icon = Icons.restore;
+    }
+    if (action == null || id.isEmpty || icon == null) return null;
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: () => _runReleaseAction(context, controller, id, action!),
+      icon: Icon(icon),
+    );
+  }
+
+  Future<void> _runReleaseAction(
+    BuildContext context,
+    AdminAppController controller,
+    String id,
+    String action,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await controller.updateReleaseStatus(id, action);
+      if (!mounted) return;
+      await _refresh();
+      if (messenger.mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              switch (action) {
+                'publish' => adminText(context, 'تم نشر الإصدار.', 'Release published.'),
+                'block' => adminText(context, 'تم حظر الإصدار.', 'Release blocked.'),
+                _ => adminText(context, 'تمت استعادة الإصدار.', 'Release restored.'),
+              },
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      if (messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    }
   }
 
   Widget _administratorGrantCard(
@@ -1544,47 +1964,75 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
   Widget _renderData(dynamic raw) {
     dynamic data = raw;
     if (data is Map && data['data'] != null) data = data['data'];
+
+    final metrics = data is Map
+        ? (data['metrics'] is Map
+            ? data['metrics'] as Map
+            : data['summary'] is Map
+                ? data['summary'] as Map
+                : null)
+        : null;
+    final metricEntries = metrics?.entries
+            .where((entry) => entry.value is num)
+            .toList() ??
+        const [];
+    final metricCards = metricEntries.isEmpty
+        ? const <Widget>[]
+        : <Widget>[
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final entry in metricEntries)
+                  SizedBox(
+                    width: 210,
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _metricLabel(entry.key.toString()),
+                              style: const TextStyle(color: _muted),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              entry.value.toString(),
+                              style: const TextStyle(
+                                fontSize: 28,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ];
+
     if (data is Map && data['items'] is List) data = data['items'];
     if (data is Map && data['records'] is List) data = data['records'];
 
-    if (widget.isOverview && data is Map) {
-      final metrics = data['metrics'] is Map ? data['metrics'] as Map : data;
-      final entries =
-          metrics.entries.where((e) => e.value is num).take(8).toList();
-      if (entries.isNotEmpty) {
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            for (final entry in entries)
-              SizedBox(
-                width: 210,
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _metricLabel(entry.key.toString()),
-                          style: const TextStyle(color: _muted),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          entry.value.toString(),
-                          style: const TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        );
-      }
+    if (data is List && metricCards.isNotEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...metricCards,
+          const SizedBox(height: 14),
+          for (final item in data.take(100))
+            if (item is Map) _recordCard(context, item),
+        ],
+      );
+    }
+
+    if (metricCards.isNotEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: metricCards,
+      );
     }
 
     if (data is List && data.isEmpty) {
@@ -1600,42 +2048,21 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     }
 
     if (data is List) {
+      if (data.isEmpty) {
+        return _EmptyState(
+          icon: Icons.inbox_outlined,
+          title: adminText(context, 'لا توجد سجلات', 'No records'),
+          detail: adminText(
+            context,
+            'لم يُرجع الخادم أي سجلات لهذا القسم.',
+            'The server returned no records for this section.',
+          ),
+        );
+      }
       return Column(
         children: [
           for (final item in data.take(100))
-            if (item is Map)
-              Card(
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: _raised,
-                    child: Icon(Icons.circle, size: 10, color: _accent),
-                  ),
-                  title: Text(_firstField(item, const [
-                    'display_name',
-                    'name',
-                    'title',
-                    'email',
-                    'version',
-                    'id',
-                  ])),
-                  subtitle: Text(_firstField(item, const [
-                    'status',
-                    'role',
-                    'platform',
-                    'created_at',
-                    'build',
-                  ])),
-                  trailing: widget.endpoint == 'admin/administrators' &&
-                          context.read<AdminAppController>().can('admins.revoke') &&
-                          item['role']?.toString() != 'owner'
-                      ? IconButton(
-                          tooltip: adminText(context, 'إلغاء الصلاحية', 'Revoke access'),
-                          onPressed: () => _confirmRevokeAdministrator(context, item),
-                          icon: const Icon(Icons.person_remove_alt_1_outlined),
-                        )
-                      : null,
-                ),
-              ),
+            if (item is Map) _recordCard(context, item),
         ],
       );
     }
@@ -1719,9 +2146,24 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     const labels = {
       'users': 'المستخدمون',
       'total_users': 'إجمالي المستخدمين',
+      'verified_users': 'الحسابات الموثقة',
+      'unverified_users': 'الحسابات غير الموثقة',
+      'guest_users': 'حسابات الضيوف',
       'active_users': 'المستخدمون النشطون',
       'admins': 'المشرفون',
+      'active_administrators': 'المشرفون النشطون',
       'active_sessions': 'الجلسات النشطة',
+      'active_admin_sessions': 'جلسات الإدارة النشطة',
+      'registered_devices': 'الأجهزة المسجلة',
+      'push_subscriptions': 'اشتراكات الإشعارات',
+      'notifications_pending': 'إشعارات قيد الانتظار',
+      'notifications_failed': 'إشعارات فاشلة',
+      'pending': 'قيد الانتظار',
+      'processing': 'قيد المعالجة',
+      'sent': 'تم الإرسال',
+      'failed': 'فشل',
+      'fcm_subscriptions': 'اشتراكات FCM',
+      'onesignal_subscriptions': 'اشتراكات OneSignal',
       'releases': 'الإصدارات',
       'notifications': 'الإشعارات',
     };

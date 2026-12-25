@@ -228,3 +228,8 @@ The ADMIN client now provides a grant form in the Administrators section for an 
 ## Phase20 — Login connectivity and Google Android OAuth repair — 25 December 2026
 
 The ADMIN CI placeholder API URL `.invalid` was the direct cause of the generic email/password transport error; it is now replaced by the real Render API URL. The backend production migration and owner grant are complete. ADMIN CI run #51844860323 passed on SHA `9753d89dd3225685ea7748477d63aabc6b232178`; APK package/ABI and signing certificate were verified. The stable SHA-1 is `3c9edb8672aaddff3d3dcb653803580fc3ba2d6a`. Create the separate Android OAuth client for `com.m5ham3ds.raven23admin` using this SHA-1. See `PHASE-20-ADMIN-LOGIN-REPAIR-2026-12-25.md`.
+
+
+## Phase21 — Optional MFA and functional ADMIN surfaces — 26 December 2026
+
+The ADMIN client now accepts either a direct server-issued session (MFA disabled) or an MFA challenge (only when the account has explicitly enabled MFA). On explicit app logout the client also clears the Google Credential Manager sign-in state. New UI controls include user and audit search, overview/notification metrics, runtime diagnostics, and an Android release draft + publish/block/restore workflow. The backend implements the corresponding server-authorized routes. See the ADMIN Phase21 report and backend Phase21 report. Google Android OAuth still needs to be verified against the exact installed signer before device sign-in can be declared successful.

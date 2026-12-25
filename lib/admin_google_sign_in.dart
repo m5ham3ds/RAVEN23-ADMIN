@@ -36,9 +36,9 @@ class AdminGoogleIdentityClient {
       );
     }
 
-    // A cancelled/failed prior attempt can leave a stale in-app Google session.
-    // Clear only this app's sign-in state; this does not remove the Google account
-    // from Android or revoke its OAuth permissions.
+    // Clear any stale Google Credential Manager relationship left behind by
+    // an earlier app version before starting a fresh authentication attempt.
+    // This does not remove the Android account or revoke OAuth consent.
     await _google.signOut();
 
     final account = await _google.authenticate();
