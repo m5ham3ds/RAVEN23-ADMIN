@@ -1,0 +1,115 @@
+# RAVEN23-ADMIN phases and mandatory contract
+
+**Date:** 2026-12-25  
+**Initial base:** `main` @ `d4e62ff7b36ccdb29956664290b79adb76fa9559`
+
+## Working rules
+
+1. Use `main` only; do not create branches.
+2. Before every continuation, inspect this file, latest phase docs, current main, and CI.
+3. Record meaningful implementation, audit, decision, failure, repair, and acceptance details under `phases/`.
+4. Do not modify RAVEN23 or RAVEN23-BACKEND from this repository without explicit cross-repository authorization.
+5. Do not copy the media app's Android permissions, Firebase configuration, playback/download plugins, or signing material.
+6. Never commit credentials, static master passwords, invitations, API tokens, private keys, or production secrets.
+7. Client-side permission gating is presentation only. Every administrative route/action must authorize on the server.
+8. Do not call a feature operational until the backend endpoint exists and positive and negative authorization tests pass.
+9. Provider choices remain deferred under Backend D-050/D-051; no external push, mail, hosting, or payment provider is selected here.
+10. Validate formatting, analysis, focused tests, ARM64 APK build, package/ABI identity, and CI before closing phases.
+
+## Read-only repository audit
+
+### RAVEN23
+
+- Audited main SHA: `22598e60fd7bb0a4d071627b1d2747fc3c80a073` (25 Dec 2026).
+- Flutter, Dart `>=3.9.0 <4.0.0`.
+- Design primitives: `lib/design/app_palette.dart`, `lib/design/app_tokens.dart`.
+- Brand accent `#FF0000`, dark surfaces, Figtree typography.
+- Dependencies include Dio 5.9, flutter_secure_storage 9.2, Provider 6.1, Phosphor Flutter 2.1.
+- Main Android ID `com.m5ham3ds.raven23`; ADMIN uses separate ID `com.m5ham3ds.raven23admin`.
+- Playback, download, Firebase, and media-specific native components are deliberately not copied.
+
+### RAVEN23-BACKEND
+
+- Audited main SHA: `0fa7964c6a6eb62322b69807431fa7df571694de` (25 Dec 2026).
+- Laravel API v1, Sanctum, ordinary `App\Models\User`.
+- Current routes have normal register/login/Google/guest auth and `auth:sanctum` user routes; no separate admin route group.
+- No AdminIdentity model/provider/guard, administrator invitation flow, MFA-enforced admin session, or owner bootstrap command found.
+- Ordinary user token issuance is part of the current app auth flow. Those bearer tokens must never authorize ADMIN.
+- Backend Phase 14 (runtime config/bootstrap) is proposed/entry-blocked.
+- Backend Phase 15 (announcements) is proposed/entry-blocked; active announcement API and publication UI/workflow are absent.
+- Push provider is disabled/deferred under D-050/D-051. No Filament/admin-panel dependency was found.
+
+## Security and API contract
+
+Namespace: `/api/v1/admin/*`. Laravel is the sole authorization authority.
+
+### Separate identity
+
+Do not call `/api/v1/auth/login`, Google user login, guest login, ordinary `users` table, or ordinary-user Sanctum guard. Create a distinct administrator principal (e.g. `AdminIdentity`) stored separately, using a separate provider/guard and admin session/token system. An ordinary user token must fail at every admin route, even when the email address matches an invited admin.
+
+### Owner and enrollment
+
+- No public admin registration.
+- Create the first owner using a one-time, audited server-side CLI/operations bootstrap invoked out-of-band. Never embed a bootstrap secret in Flutter, GitHub Actions, or source control.
+- Provide a separate controlled owner recovery procedure; no universal master password.
+- Only the owner or a delegated `admins.invite` principal can issue additional administrators' invitations.
+- Invitations must be high entropy, single-use, short-lived, bound to intended email and scoped permissions, displayed once, and hashed at rest.
+
+### Authentication/session contract
+
+- `POST /admin/auth/login`: validate admin credentials and return only a short-lived MFA challenge. Do not issue a bearer token at this step.
+- `POST /admin/auth/mfa/verify`: verify challenge and TOTP or stronger owner-approved factor; only then issue admin token/session and DTO.
+- `GET /admin/auth/me`: revalidate active identity, MFA state, current permissions, expiry, and revocation.
+- `POST /admin/auth/logout`: revoke current admin session.
+- All routes require separate admin guard and per-request server-side permission checks, rate limits, short TTL, rotation/revocation and redacted audit.
+- On local logout, clear secure storage even if network logout fails.
+
+### Permission catalogue
+
+- `dashboard.read`
+- `users.read`, `users.suspend`, `users.restore`, `users.sessions.revoke`
+- `notifications.read`, `notifications.publish`
+- `releases.read`, `releases.publish`, `releases.block`, `releases.restore`
+- `config.read`, `config.write`, `system.maintenance`
+- `admins.read`, `admins.invite`, `admins.update_permissions`, `admins.revoke`
+- `audit.read`
+
+Owner status and permissions are server-defined. The client only hides UI for usability and cannot grant backend rights.
+
+### Proposed admin data endpoints
+
+Reads: `GET /admin/overview`, `/admin/users`, `/admin/users/{id}`, `/admin/users/{id}/sessions`, `/admin/notifications`, `/admin/releases`, `/admin/runtime-config`, `/admin/administrators`, `/admin/audit-logs`.
+
+Writes: `PATCH /admin/users/{id}/status`; `DELETE /admin/users/{id}/sessions/{sessionId}`; `POST /admin/notifications`; `POST /admin/releases`; `POST /admin/releases/{id}/block` and `restore`; `PUT /admin/runtime-config`; `POST /admin/administrators/invitations`; `PATCH /admin/administrators/{id}/permissions`; `DELETE /admin/administrators/{id}`.
+
+### Update and remote block safety
+
+An old application build can be denied online API access by a server-enforced minimum-version/build policy. A UI banner alone is insufficient. A server cannot remotely uninstall or literally destroy an already-installed offline APK; do not claim remote destruction. A block must be scoped, audited, reversible, and protect user data.
+
+### Required negative security tests
+
+- Normal RAVEN23 user token rejected on all admin endpoints.
+- No public admin registration endpoint.
+- MFA cannot be bypassed to issue a session.
+- Expired/replayed invitation rejected.
+- Revoked admin and revoked token rejected immediately.
+- Missing permission rejected on direct API request (not just hidden UI).
+- Owner-only operations reject non-owner admins.
+- Audit records redact credentials, OTPs, tokens, and invitation secrets.
+
+## Phase status
+
+- Phase 00 repository audit: completed read-only.
+- Phase 01 Flutter foundation: source and CI scaffold prepared; CI acceptance pending.
+- Backend identity/API implementation: not present and not changed during this task.
+- Live login, user management, notifications, releases, and configuration: blocked until backend work is authorized, implemented, tested, and deployed.
+
+## Security acceptance
+
+- Ordinary RAVEN23 accounts and bearer tokens cannot enter ADMIN.
+- Admin identities are separate from ordinary users.
+- MFA completes before an admin access token/session is issued.
+- Owner bootstrap is one-time and server-side; no public registration.
+- Invitations are single-use/short-lived and hashed at rest.
+- Server permissions protect every read/write route and are revocable.
+- No locally cached role opens an app session offline.
