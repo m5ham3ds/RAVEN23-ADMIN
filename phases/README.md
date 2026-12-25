@@ -183,3 +183,12 @@ An old application build can be denied online API access by a server-enforced mi
 - Python unit tests now cover all three options, Kotlin/Groovy generation, changing the selected ABI, idempotence, legacy ARM64 rule migration, invalid architecture rejection, unknown Gradle layouts, and duplicate Gradle files. Local result: 10/10 passed.
 - Phase 01 remains open until CI verifies the automatic ARM64 APK. Each manual ABI choice must also pass the same APK verification before its artifact is treated as accepted.
 - Only `RAVEN23-ADMIN` is changed; the main RAVEN23 app and RAVEN23-BACKEND remain untouched.
+
+
+## CI test repair — run #51819651670
+
+- Run URL: https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/51819651670
+- The automatic push workflow correctly selected `arm64-v8a`; ABI validation, Android bootstrap, and the generated Gradle single-ABI check all passed.
+- The focused Python suite stopped the pipeline before dependency resolution/build due to a test-only typo: `other_abis` was referenced instead of the loop variable `other_abi` in the test that checks the other ABI options are absent from the generated Gradle allow-list.
+- Corrected the test variable reference. This does not change runtime or Gradle configuration. The three-ABI options, single-selection configuration, Flutter plugin filter-disable property, and strict APK verifier remain unchanged.
+- The following automatic `main` push run must pass the Python suite, build the ARM64 APK, and prove the APK contains no libraries outside `lib/arm64-v8a/` before the default build can be accepted.

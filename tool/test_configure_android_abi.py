@@ -43,7 +43,7 @@ class ConfigureAndroidAbiTests(unittest.TestCase):
                 updated = gradle.read_text(encoding="utf-8")
                 self.assertIn(f'abiFilters.addAll(listOf("{abi}"))', updated)
                 for other_abi in SUPPORTED_ABIS:
-                    if other_abis != abi:
+                    if other_abi != abi:
                         self.assertNotIn(
                             f'abiFilters.addAll(listOf("{other_abi}"))',
                            updated,
