@@ -57,3 +57,10 @@ ADMIN package is `com.m5ham3ds.raven23admin`. It needs its own Android OAuth cli
 6. No public registration route.
 7. Backend and ADMIN CI pass on exact current SHAs.
 8. Production deployment, migration, owner bootstrap and real Android Google OAuth are independently verified before declaring the feature live.
+
+
+## CI result
+
+ADMIN CI #51836758962 passed on `1ce5541388af1c0d6fd46583a4eb44143f6a781a`. The APK package and single-ABI layout were verified. The artifact is published at <https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/51836758962/artifacts/17867663853>.
+
+The implementation/CI slice is accepted, but Google Android client registration, stable production signing SHA-1, backend deployment/migration and first-owner bootstrap are not complete and are not claimed complete.

@@ -17,7 +17,7 @@
 
 ## External gates / not claimed
 
-- The backend commit has its own CI runs; client CI starts only after ADMIN commit is pushed.
+- ADMIN CI #51836758962 passed on `1ce5541388af1c0d6fd46583a4eb44143f6a781a`; Flutter format, analyzer, unit tests, ARM64 APK build, package/ABI verification and artifact upload all succeeded.
 - Neither repository has been deployed to the production service in this change.
 - No production migration, owner bootstrap, or live database mutation was performed.
 - ADMIN Android Google sign-in remains gated on registering package `com.m5ham3ds.raven23admin` + stable signing SHA-1 in Google Cloud. Current CI signing is generated/debug and is not a stable production OAuth identity.
@@ -26,3 +26,11 @@
 ## Security boundary
 
 Normal RAVEN23 Sanctum tokens do not authorize ADMIN. A correct password or verified Google identity is only the first factor; active admin membership and verified TOTP are still required. No credentials or signing material were committed.
+
+
+## Verified artifact
+
+- Package ID: `com.m5ham3ds.raven23admin`.
+- ABI: `arm64-v8a` only.
+- Native libraries: `libapp.so`, `libdartjni.so`, `libflutter.so` under `lib/arm64-v8a/`.
+- Artifact ID: `17867663853`; size: 10,277,851 bytes; SHA-256: `246822bb0250eecb772918fc701224885f09177bb2c48e80f2d1a6f208f8533b`.
