@@ -6,8 +6,8 @@ import re
 import sys
 
 
-def main() -> int:
-    app_dir = Path("android/app")
+def configure(root: Path) -> int:
+    app_dir = root / "android" / "app"
     candidates = [
         path
         for path in (
@@ -25,7 +25,7 @@ def main() -> int:
         return 1
 
     gradle_file = candidates[0]
-    text = gradle_file.read_text(encoding="utf-8")
+    content = gradle_file.read_text(encoding="utf-8")
     is_kotlin = gradle_file.suffix == ".kts"
     expected = (
         'abiFilters += listOf("arm64-v8a")'
@@ -33,11 +33,11 @@ def main() -> int:
         else "abiFilters 'arm64-v8a'"
     )
 
-    if expected in text:
+    if expected in content:
         print(f"ARM64-only ABI filter already configured in {gradle_file}.")
         return 0
 
-    if "abiFilters" in text:
+    if "abiFilters" in content:
         print(
             f"{gradle_file} contains an unexpected existing ABI filter; "
             "refusing to silently merge or weaken it.",
@@ -45,7 +45,10 @@ def main() -> int:
         )
         return 1
 
-    match = re.search(r"(?m)^(?P<indent>[ \t]*)defaultConfig[ \t]*\\{[ \t]*$", text)
+    match = re.search(
+        r"(?m)^(?P<indent>[ \t]*)defaultConfig[ \t]*\{[ \t]*$",
+        content,
+    )
     if match is None:
         print(
             f"Could not locate the defaultConfig block in {gradle_file}.",
@@ -53,26 +56,19 @@ def main() -> int:
         )
         return 1
 
-    line_end = text.find("\\n", match.end())
+    line_end = content.find("\n", match.end())
     if line_end < 0:
         print(f"Unexpected Gradle formatting in {gradle_file}.", file=sys.stderr)
         return 1
 
     indent = match.group("indent") + "    "
-    if is_kotlin:
-        block = (
-            f"{indent}ndk {{\\n"
-            f"{indent}    {expected}\\n"
-            f"{indent}}}\\n"
-        )
-    else:
-        block = (
-            f"{indent}ndk {{\\n"
-            f"{indent}    {expected}\\n"
-            f"{indent}}}\\n"
-        )
+    block = (
+        f"{indent}ndk {{\n"
+        f"{indent}    {expected}\n"
+        f"{indent}}}\n"
+    )
+    updated = content[: line_end + 1] + block + content[line_end + 1 :]
 
-    updated = text[: line_end + 1] + block + text[line_end + 1 :]
     if updated.count(expected) != 1:
         print("Failed to insert exactly one ARM64 ABI allow-list.", file=sys.stderr)
         return 1
@@ -80,6 +76,11 @@ def main() -> int:
     gradle_file.write_text(updated, encoding="utf-8")
     print(f"Configured {gradle_file} for arm64-v8a only.")
     return 0
+
+
+def main() -> int:
+    root = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path.cwd()
+    return configure(root)
 
 
 if __name__ == "__main__":

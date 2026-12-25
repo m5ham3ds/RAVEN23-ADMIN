@@ -144,3 +144,12 @@ An old application build can be denied online API access by a server-enforced mi
 - The check is not relaxed: only `lib/arm64-v8a/*.so` is accepted.
 - Main app and backend repositories remain unchanged; this is an ADMIN-only build configuration repair.
 - The next CI run must pass analysis, tests, APK build, package identity and ARM64-only ABI verification before an APK is accepted.
+
+
+## ABI patcher verification hardening
+
+- The initial ABI-fix commit exposed an escaping error in the patcher source before CI acceptance: the generated Python pattern/newline literals were over-escaped.
+- Corrected the patcher to use literal regex/newline escapes and made its root directory injectable for deterministic tests.
+- Added six Python unit tests: Kotlin DSL insertion, Groovy insertion, idempotence, rejection of unexpected existing filters, refusal of unknown Gradle layouts, and duplicate/missing Gradle file detection.
+- CI now runs these tests before Flutter dependency resolution and Android build.
+- No APK is accepted until all shared-library paths are enumerated and every native library is under `lib/arm64-v8a/`.

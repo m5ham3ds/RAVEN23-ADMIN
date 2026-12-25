@@ -53,6 +53,9 @@ jobs:
           grep -Fq "$expected" "$gradle_file"
           echo "Verified ARM64-only native packaging in $gradle_file"
 
+      - name: Test Android ABI configuration
+        run: python3 -m unittest discover -s tool -p 'test_*.py' -v
+
       - name: Resolve dependencies
         run: flutter pub get
 
