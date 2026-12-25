@@ -57,3 +57,8 @@ User management, announcements, release policy, runtime settings, administrator 
 
 
 The Administrators section includes a permission-scoped grant form for existing verified RAVEN23 accounts and a revoke action for non-owner memberships. Granting access does not create a user or send a password; the recipient signs in with their existing RAVEN23 email/password or linked Google identity and enrolls their own authenticator before receiving an ADMIN session.
+
+
+### Reproducible CI signing
+
+The Android CI job caches its development keystore and explicitly configures the generated release Gradle build to use that keystore when present. The workflow extracts the SHA-1 from the built APK and compares it with the cached key before uploading the artifact. This CI key is for repeatable development/testing APKs only; it is not the production distribution signing key. Register the package `com.m5ham3ds.raven23admin` and the verified signer SHA-1 as a separate Android OAuth client in the existing Google Cloud project.
