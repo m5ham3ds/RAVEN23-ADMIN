@@ -1672,8 +1672,13 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       return;
     }
 
-    setState(() => _creatingRelease = true);
     final messenger = ScaffoldMessenger.of(context);
+    final successMessage = adminText(
+      context,
+      'حُفظ الإصدار كمسودة.',
+      'Release saved as a draft.',
+    );
+    setState(() => _creatingRelease = true);
     try {
       await state.createRelease(
         version: _releaseVersion.text,
@@ -1688,9 +1693,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       _releaseNotes.clear();
       _forceUpdate = false;
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text(adminText(context, 'حُفظ الإصدار كمسودة.', 'Release saved as a draft.'))),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(successMessage)));
       await _refresh();
     } catch (error) {
       if (messenger.mounted) {
@@ -1802,25 +1805,19 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     String action,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
+    final successMessage = switch (action) {
+      'publish' => adminText(context, 'تم نشر الإصدار.', 'Release published.'),
+      'block' => adminText(context, 'تم حظر الإصدار.', 'Release blocked.'),
+      _ => adminText(context, 'تمت استعادة الإصدار.', 'Release restored.'),
+    };
     try {
       await controller.updateReleaseStatus(id, action);
       if (!mounted) return;
       await _refresh();
-      if (messenger.mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              switch (action) {
-                'publish' => adminText(context, 'تم نشر الإصدار.', 'Release published.'),
-                'block' => adminText(context, 'تم حظر الإصدار.', 'Release blocked.'),
-                _ => adminText(context, 'تمت استعادة الإصدار.', 'Release restored.'),
-              },
-            ),
-          ),
-        );
-      }
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(successMessage)));
     } catch (error) {
-      if (messenger.mounted) {
+      if (mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     }
