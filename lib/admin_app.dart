@@ -1376,7 +1376,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                             : error.toString(),
                       );
                     }
-                    return _renderData(context, snapshot.data);
+                    return _renderData(snapshot.data);
                   },
                 ),
             ],
@@ -1496,6 +1496,12 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     BuildContext context,
     AdminAppController state,
   ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final successMessage = adminText(
+      context,
+      'تم منح الصلاحيات للحساب الموجود.',
+      'Administrator access was granted to the existing account.',
+    );
     setState(() => _grantingAdministrator = true);
     try {
       await state.grantAdministrator(
@@ -1504,25 +1510,18 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       );
       _administratorEmail.clear();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            adminText(context, 'تم منح الصلاحيات للحساب الموجود.', 'Administrator access was granted to the existing account.'),
-          ),
-        ),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(successMessage)));
       await _refresh();
     } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      if (messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+      }
     } finally {
       if (mounted) setState(() => _grantingAdministrator = false);
     }
   }
 
-  Widget _renderData(BuildContext context, dynamic raw) {
+  Widget _renderData(dynamic raw) {
     dynamic data = raw;
     if (data is Map && data['data'] != null) data = data['data'];
     if (data is Map && data['items'] is List) data = data['items'];
@@ -1642,7 +1641,13 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(adminText(dialogContext, 'إلغاء صلاحية المشرف؟', 'Revoke administrator access?')),
+        title: Text(
+          adminText(
+            dialogContext,
+            'إلغاء صلاحية المشرف؟',
+            'Revoke administrator access?',
+          ),
+        ),
         content: Text(
           adminText(
             dialogContext,
@@ -1658,28 +1663,35 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: FilledButton.styleFrom(backgroundColor: _accent),
-            child: Text(adminText(dialogContext, 'إلغاء الصلاحية', 'Revoke')),
+            child: Text(
+              adminText(dialogContext, 'إلغاء الصلاحية', 'Revoke'),
+            ),
           ),
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !context.mounted) return;
+
+    final controller = context.read<AdminAppController>();
+    final messenger = ScaffoldMessenger.of(context);
+    final successMessage = adminText(
+      context,
+      'تم إلغاء صلاحية المشرف.',
+      'Administrator access was revoked.',
+    );
 
     try {
-      await context.read<AdminAppController>().revokeAdministrator(membershipId);
+      await controller.revokeAdministrator(membershipId);
       if (!mounted) return;
       await _refresh();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(adminText(context, 'تم إلغاء صلاحية المشرف.', 'Administrator access was revoked.')),
-        ),
-      );
+      if (messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(successMessage)));
+      }
     } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      if (messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+      }
     }
   }
 
