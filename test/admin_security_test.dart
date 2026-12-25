@@ -3,6 +3,17 @@ import 'package:raven23_admin/admin_app.dart';
 
 void main() {
   group('ADMIN security client contracts', () {
+    test('defaults to the live RAVEN23 backend API root', () {
+      expect(
+        AdminEnvironment.defaultApiRoot,
+        'https://raven23-backend.onrender.com/api/v1',
+      );
+      expect(
+        AdminEnvironment.parseApiRoot(AdminEnvironment.defaultApiRoot),
+        Uri.parse('https://raven23-backend.onrender.com/api/v1'),
+      );
+    });
+
     test('accepts only HTTPS API roots under /api/v1', () {
       expect(
         AdminEnvironment.parseApiRoot('https://api.example.test/api/v1'),

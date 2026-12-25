@@ -62,6 +62,47 @@ jobs:
       - name: Generate isolated Android host project
         run: bash tool/bootstrap_android.sh "$ANDROID_ABI"
 
+      - name: Restore ADMIN CI development signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: raven23-admin-debug-signing-v1-${{ github.repository }}
+
+      - name: Ensure ADMIN CI development signing key exists
+        id: admin_signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          if [ ! -s "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=RAVEN23 ADMIN CI,O=RAVEN23,C=SD"
+          fi
+          ci_sha1="$(keytool -list -v \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey 2>/dev/null | \
+            awk -F': ' '/SHA1:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if [[ ! "$ci_sha1" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Could not resolve the stable ADMIN CI signing SHA-1." >&2
+            exit 1
+          fi
+          echo "sha1=$ci_sha1" >> "$GITHUB_OUTPUT"
+          {
+            echo "### ADMIN Android Google OAuth signer"
+            echo "- Package: com.m5ham3ds.raven23admin"
+            echo "- Persistent CI development SHA-1: $ci_sha1"
+            echo "- Register this package + SHA-1 as a separate Android OAuth client in Google Cloud."
+            echo "- The CI debug keystore is cached for repeatable development builds; it is not a production release key."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "ADMIN CI signing SHA-1: $ci_sha1"
+
+
       - name: Confirm selected ABI Gradle packaging
         run: python3 tool/configure_android_abi.py --abi "$ANDROID_ABI" --verify
       - name: Test Android ABI configuration
@@ -95,7 +136,8 @@ jobs:
           flutter build apk --release \
             --target-platform "$target_platform" \
             -Pdisable-abi-filtering=true \
-            --dart-define=RAVEN23_ADMIN_API_URL=https://admin-api-not-configured.invalid/api/v1
+            --dart-define=RAVEN23_ADMIN_API_URL=https://raven23-backend.onrender.com/api/v1 \
+            --dart-define=RAVEN23_GOOGLE_SERVER_CLIENT_ID=1021333219041-pvcdfbbia4qm8auut13usj6sf329ebb3.apps.googleusercontent.com
 
       - name: Report APK native library layout
         shell: bash
@@ -146,6 +188,24 @@ jobs:
             fi
           done
           echo "Verified package=$package; native ABI=$ANDROID_ABI only; Flutter engine and app libraries present."
+
+      - name: Verify APK signer matches the persistent ADMIN CI keystore
+        shell: bash
+        env:
+          EXPECTED_SIGNING_SHA1: ${{ steps.admin_signing.outputs.sha1 }}
+        run: |
+          set -euo pipefail
+          apk="build/app/outputs/flutter-apk/app-release.apk"
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort | tail -n1)"
+          test -n "$apksigner"
+          actual_sha1="$("$apksigner" verify --print-certs "$apk" | awk -F': ' '/certificate SHA-1 digest:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if [[ -z "$actual_sha1" || "$actual_sha1" != "$EXPECTED_SIGNING_SHA1" ]]; then
+            echo "APK signer does not match the persistent ADMIN CI keystore." >&2
+            echo "Expected: $EXPECTED_SIGNING_SHA1" >&2
+            echo "Actual:   $actual_sha1" >&2
+            exit 1
+          fi
+          echo "Verified APK signer SHA-1: $actual_sha1"
 
       - name: Upload selected-ABI APK
         uses: actions/upload-artifact@v4

@@ -17,6 +17,9 @@ const _outline = Color(0xFF343434);
 const _muted = Color(0xFFA3A3A3);
 
 abstract final class AdminEnvironment {
+  static const String defaultApiRoot =
+      'https://raven23-backend.onrender.com/api/v1';
+
   static Uri? parseApiRoot(String raw, {bool debug = false}) {
     final value = raw.trim();
     if (value.isEmpty) return null;
@@ -156,7 +159,24 @@ class AdminApiClient {
                   ? 'Administrator access was rejected by the server.'
                   : status == 429
                       ? 'Too many requests. Try again later.'
-                      : 'The administrator service could not complete the request.';
+                      : status != null && status >= 500
+                          ? 'The RAVEN23 backend returned HTTP $status. The service may be deploying or the database schema may need its release migration.'
+                          : switch (error.type) {
+                              DioExceptionType.connectionTimeout =>
+                                'Could not connect to the RAVEN23 backend before the connection timed out.',
+                              DioExceptionType.sendTimeout =>
+                                'The request timed out while being sent to the RAVEN23 backend.',
+                              DioExceptionType.receiveTimeout =>
+                                'The RAVEN23 backend did not respond before the request timed out.',
+                              DioExceptionType.connectionError =>
+                                'Could not reach the RAVEN23 backend. Check your internet connection and the configured API address.',
+                              DioExceptionType.badCertificate =>
+                                'The RAVEN23 backend TLS certificate could not be verified.',
+                              DioExceptionType.cancel =>
+                                'The request was cancelled before the backend completed it.',
+                              _ =>
+                                'The request could not reach or complete with the RAVEN23 backend.',
+                            };
       throw AdminApiException(message, statusCode: status);
     }
   }
@@ -560,7 +580,7 @@ class _RavenAdminBootstrapState extends State<RavenAdminBootstrap> {
     super.initState();
     const apiRoot = String.fromEnvironment(
       'RAVEN23_ADMIN_API_URL',
-      defaultValue: '',
+      defaultValue: AdminEnvironment.defaultApiRoot,
     );
     final apiUri = AdminEnvironment.parseApiRoot(apiRoot, debug: !bool.fromEnvironment('dart.vm.product'));
     final tokenStore = SecureAdminTokenStore();
