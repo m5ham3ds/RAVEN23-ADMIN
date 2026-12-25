@@ -200,7 +200,7 @@ jobs:
           apk="build/app/outputs/flutter-apk/app-release.apk"
           apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort | tail -n1)"
           test -n "$apksigner"
-          actual_sha1="$("$apksigner" verify --print-certs "$apk" | awk -F': ' '/certificate SHA-1 digest:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          actual_sha1="$("$apksigner" verify --print-certs "$apk" | awk 'tolower($0) ~ /certificate sha-1 digest:/ {sub(/^.*digest:[[:space:]]*/, ""); print; exit}' | tr -d ':' | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
           if [[ -z "$actual_sha1" || "$actual_sha1" != "$EXPECTED_SIGNING_SHA1" ]]; then
             echo "APK signer does not match the persistent ADMIN CI keystore." >&2
             echo "Expected: $EXPECTED_SIGNING_SHA1" >&2
