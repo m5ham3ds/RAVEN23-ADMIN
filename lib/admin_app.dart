@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
 const _accent = Color(0xFFFF0000);
@@ -126,7 +127,7 @@ class AdminApiClient {
     final token = await _tokenStore.read();
     final headers = <String, dynamic>{
       if (token != null && token.isNotEmpty)
-        'Authorization': 'Bearer ${token}',
+        'Authorization': 'Bearer $token',
     };
 
     try {
@@ -781,14 +782,12 @@ class _BrandHeader extends StatelessWidget {
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: _outline),
             ),
-            child: const Text(
-              'R23',
-              style: TextStyle(
-                color: _accent,
-                fontWeight: FontWeight.w900,
-                fontSize: 26,
-                letterSpacing: -1.5,
-              ),
+            child: SvgPicture.asset(
+              'assets/images/raven23_mark.svg',
+              width: 48,
+              height: 48,
+              colorFilter: const ColorFilter.mode(_accent, BlendMode.srcIn),
+              semanticsLabel: 'RAVEN23',
             ),
           ),
           const SizedBox(height: 14),

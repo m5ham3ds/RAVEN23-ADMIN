@@ -122,3 +122,12 @@ An old application build can be denied online API access by a server-enforced mi
 - Flutter analysis then failed on two string-interpolation style infos and the default `test/widget_test.dart` created by `flutter create`. That generated test referenced the template package `raven23admin` and the template class `MyApp`, neither of which belongs to this application.
 - Repairs: use normal Dart interpolation in the API URL and bearer header; remove only the exact Flutter-generated template widget test after host generation. Repository-owned security tests remain.
 - APK build and package/ABI gates were not reached in this failed run. Re-run required before acceptance.
+
+
+## CI repair record — second run #51810084312
+
+- Run URL: https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/51810084312
+- The generated template test was removed successfully; dependency resolution and formatting passed.
+- Analysis found one remaining Dart style info: unnecessary interpolation braces in the authorization header. It is corrected in the following commit.
+- In the same correction, replace the temporary text-only mark with the exact RAVEN23 SVG mark sourced from the main app and add the existing Flutter SVG renderer dependency. Main app repository remains read-only.
+- Unit, APK, and package/ABI gates were not reached in this run. Another complete CI run is required.
