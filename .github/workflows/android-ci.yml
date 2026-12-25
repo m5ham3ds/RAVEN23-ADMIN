@@ -103,6 +103,9 @@ jobs:
           echo "ADMIN CI signing SHA-1: $ci_sha1"
 
 
+      - name: Configure release APK signing to use the persistent ADMIN CI keystore
+        run: python3 tool/configure_admin_ci_signing.py
+
       - name: Confirm selected ABI Gradle packaging
         run: python3 tool/configure_android_abi.py --abi "$ANDROID_ABI" --verify
       - name: Test Android ABI configuration

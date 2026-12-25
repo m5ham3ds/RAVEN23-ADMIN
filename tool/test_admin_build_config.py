@@ -21,6 +21,15 @@ class AdminBuildConfigurationTests(unittest.TestCase):
         self.assertIn(f"--dart-define=RAVEN23_GOOGLE_SERVER_CLIENT_ID={client_id}", workflow)
         self.assertIn(client_id, source)
 
+    def test_release_signing_is_bound_to_cached_ci_keystore(self):
+        workflow = (ROOT / ".github/workflows/android-ci.yml").read_text(encoding="utf-8")
+        script = ROOT / "tool/configure_admin_ci_signing.py"
+        self.assertTrue(script.is_file())
+        self.assertIn(
+            "Configure release APK signing to use the persistent ADMIN CI keystore",
+            workflow,
+        )
+
     def test_ci_persists_and_verifies_one_android_signing_certificate(self):
         workflow = (ROOT / ".github/workflows/android-ci.yml").read_text(encoding="utf-8")
         self.assertIn("raven23-admin-debug-signing-v1-${{ github.repository }}", workflow)
