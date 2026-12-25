@@ -13,7 +13,6 @@ def _find_block(content: str, name: str, *, start: int = 0, end: int | None = No
         rf"(?m)^(?P<indent>[ \t]*){re.escape(name)}[ \t]*\{{[ \t]*$"
     )
     opening = opening_pattern.search(content, start, limit)
-    )
     if opening is None:
         return None
     newline = content.find("\n", opening.end(), limit)
