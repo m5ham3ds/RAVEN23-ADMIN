@@ -12,4 +12,12 @@ if [[ -d android ]]; then
 fi
 
 flutter create --platforms=android --org com.m5ham3ds --project-name raven23admin .
+# Flutter's template test targets the generated package name and assumes MyApp.
+# Remove only that exact generated scaffold test; keep all repository-owned tests.
+if [[ -f test/widget_test.dart ]] \
+  && grep -q "package:raven23admin/main.dart" test/widget_test.dart \
+  && grep -q "MyApp()" test/widget_test.dart; then
+  rm test/widget_test.dart
+fi
+
 echo "Android host generated. Expected applicationId: com.m5ham3ds.raven23admin"

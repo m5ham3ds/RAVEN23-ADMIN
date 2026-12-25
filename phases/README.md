@@ -113,3 +113,12 @@ An old application build can be denied online API access by a server-enforced mi
 - Invitations are single-use/short-lived and hashed at rest.
 - Server permissions protect every read/write route and are revocable.
 - No locally cached role opens an app session offline.
+
+
+## CI repair record — initial run #51809870546
+
+- Run URL: https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/51809870546
+- Checkout, Java, Flutter setup, isolated Android host generation, dependency resolution, and Dart formatting succeeded.
+- Flutter analysis then failed on two string-interpolation style infos and the default `test/widget_test.dart` created by `flutter create`. That generated test referenced the template package `raven23admin` and the template class `MyApp`, neither of which belongs to this application.
+- Repairs: use normal Dart interpolation in the API URL and bearer header; remove only the exact Flutter-generated template widget test after host generation. Repository-owned security tests remain.
+- APK build and package/ABI gates were not reached in this failed run. Re-run required before acceptance.

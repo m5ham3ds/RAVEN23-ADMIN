@@ -93,7 +93,7 @@ class AdminApiClient {
   final Dio _dio;
 
   static String _baseUrl(Uri uri) {
-    final path = uri.path.endsWith('/') ? uri.path : uri.path + '/';
+    final path = uri.path.endsWith('/') ? uri.path : '${uri.path}/';
     return uri.replace(path: path).toString();
   }
 
@@ -126,7 +126,7 @@ class AdminApiClient {
     final token = await _tokenStore.read();
     final headers = <String, dynamic>{
       if (token != null && token.isNotEmpty)
-        'Authorization': 'Bearer ' + token,
+        'Authorization': 'Bearer ${token}',
     };
 
     try {
