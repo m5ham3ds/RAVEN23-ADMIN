@@ -9,11 +9,10 @@ import sys
 
 def _find_block(content: str, name: str, *, start: int = 0, end: int | None = None):
     limit = len(content) if end is None else end
-    opening = re.search(
-        rf"(?m)^(?P<indent>[ \t]*){re.escape(name)}[ \t]*\{{[ \t]*$",
-        content,
-        start,
-        limit,
+    opening_pattern = re.compile(
+        rf"(?m)^(?P<indent>[ \t]*){re.escape(name)}[ \t]*\{{[ \t]*$"
+    )
+    opening = opening_pattern.search(content, start, limit)
     )
     if opening is None:
         return None
@@ -21,7 +20,8 @@ def _find_block(content: str, name: str, *, start: int = 0, end: int | None = No
     if newline < 0:
         return None
     indent = opening.group("indent")
-    closing = re.search(rf"(?m)^{re.escape(indent)}\}}[ \t]*$", content[newline + 1:limit])
+    closing_pattern = re.compile(rf"(?m)^{re.escape(indent)}\}}[ \t]*$")
+    closing = closing_pattern.search(content, newline + 1, limit)
     if closing is None:
         return None
     return newline + 1, newline + 1 + closing.start(), indent
