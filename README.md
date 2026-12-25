@@ -62,3 +62,8 @@ The Administrators section includes a permission-scoped grant form for existing 
 ### Reproducible CI signing
 
 The Android CI job caches its development keystore and explicitly configures the generated release Gradle build to use that keystore when present. The workflow extracts the SHA-1 from the built APK and compares it with the cached key before uploading the artifact. This CI key is for repeatable development/testing APKs only; it is not the production distribution signing key. Register the package `com.m5ham3ds.raven23admin` and the verified signer SHA-1 as a separate Android OAuth client in the existing Google Cloud project.
+
+
+## Login / Google sign-in repair
+
+The ADMIN build now uses the live RAVEN23 backend URL, persistent CI signing and the existing Web OAuth server client ID. The current verified ARM64 artifact is documented in `phases/PHASE-20-ADMIN-LOGIN-REPAIR-2026-12-25.md`. Google Android OAuth still requires registering package `com.m5ham3ds.raven23admin` with its verified signer SHA-1 in Google Cloud.

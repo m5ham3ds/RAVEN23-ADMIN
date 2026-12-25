@@ -223,3 +223,8 @@ CI acceptance is complete: Backend SHA `8d3f6faffba124b17dcbe897dbff3b852349c5e4
 
 The ADMIN client now provides a grant form in the Administrators section for an existing verified RAVEN23 email, a selectable server-defined permission set, and an explicit revoke confirmation for non-owner memberships. It sends membership changes to the protected `POST/DELETE /api/v1/admin/administrators` endpoints. No new account/password is created. User must use their existing RAVEN23 identity and set up their own TOTP before the first admin session. This UI addition is part of the latest ADMIN commit; CI acceptance is pending.
 
+
+
+## Phase20 — Login connectivity and Google Android OAuth repair — 25 December 2026
+
+The ADMIN CI placeholder API URL `.invalid` was the direct cause of the generic email/password transport error; it is now replaced by the real Render API URL. The backend production migration and owner grant are complete. ADMIN CI run #51844860323 passed on SHA `9753d89dd3225685ea7748477d63aabc6b232178`; APK package/ABI and signing certificate were verified. The stable SHA-1 is `3c9edb8672aaddff3d3dcb653803580fc3ba2d6a`. Create the separate Android OAuth client for `com.m5ham3ds.raven23admin` using this SHA-1. See `PHASE-20-ADMIN-LOGIN-REPAIR-2026-12-25.md`.
