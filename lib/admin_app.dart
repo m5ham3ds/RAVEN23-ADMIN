@@ -7,6 +7,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
+import 'admin_google_sign_in.dart';
+
 const _accent = Color(0xFFFF0000);
 const _page = Color(0xFF111111);
 const _surface = Color(0xFF1A1A1A);
@@ -140,13 +142,19 @@ class AdminApiClient {
       return response.data;
     } on DioException catch (error) {
       final status = error.response?.statusCode;
-      final message = status == 404 || status == 501
-          ? 'The administrator API is not available on this backend yet.'
-          : status == 401 || status == 403
-              ? 'Administrator access was rejected by the server.'
-              : status == 429
-                  ? 'Too many requests. Try again later.'
-                  : 'The administrator service could not complete the request.';
+      final responseBody = error.response?.data;
+      final serverMessage = responseBody is Map
+          ? responseBody['message']?.toString().trim()
+          : null;
+      final message = serverMessage != null && serverMessage.isNotEmpty
+          ? serverMessage
+          : status == 404 || status == 501
+              ? 'The administrator API is not available on this backend yet.'
+              : status == 401 || status == 403
+                  ? 'Administrator access was rejected by the server.'
+                  : status == 429
+                      ? 'Too many requests. Try again later.'
+                      : 'The administrator service could not complete the request.';
       throw AdminApiException(message, statusCode: status);
     }
   }
@@ -187,6 +195,16 @@ class AdminSession {
   }
 }
 
+class AdminLoginChallenge {
+  const AdminLoginChallenge({
+    required this.id,
+    this.setupSecret,
+  });
+
+  final String id;
+  final String? setupSecret;
+}
+
 class AdminAuthRepository {
   AdminAuthRepository({
     required AdminApiClient apiClient,
@@ -197,28 +215,57 @@ class AdminAuthRepository {
   final AdminApiClient _apiClient;
   final AdminTokenStore _tokenStore;
 
-  Future<String> beginLogin({
+  Future<AdminLoginChallenge> beginLogin({
     required String email,
     required String password,
   }) async {
-    // Do not carry a previously cached session into a new login attempt.
     await _tokenStore.clear();
     final raw = await _apiClient.postAdmin(
       'admin/auth/login',
       data: {'email': email.trim(), 'password': password},
     );
+    return _parseChallenge(raw);
+  }
+
+  Future<AdminLoginChallenge> beginGoogleLogin({
+    required String idToken,
+  }) async {
+    if (idToken.trim().isEmpty) {
+      throw const FormatException('Google did not return a valid ID token.');
+    }
+    await _tokenStore.clear();
+    final raw = await _apiClient.postAdmin(
+      'admin/auth/google',
+      data: {'id_token': idToken},
+    );
+    return _parseChallenge(raw);
+  }
+
+  AdminLoginChallenge _parseChallenge(dynamic raw) {
     final data = _unwrap(raw);
     final challenge = _asMap(data['challenge']);
     final challengeId =
         (challenge['id'] ?? data['challenge_id'] ?? '').toString();
     final requiredMfa =
         data['mfa_required'] == true || challenge.isNotEmpty;
+    final setupRequired = data['mfa_setup_required'] == true;
+    final setupSecret = (data['mfa_setup_secret'] ?? '').toString().trim();
+
     if (!requiredMfa || challengeId.isEmpty) {
       throw const FormatException(
         'The server did not return the required administrator MFA challenge.',
       );
     }
-    return challengeId;
+    if (setupRequired && setupSecret.isEmpty) {
+      throw const FormatException(
+        'The server requires authenticator enrollment but did not return an enrollment key.',
+      );
+    }
+
+    return AdminLoginChallenge(
+      id: challengeId,
+      setupSecret: setupRequired ? setupSecret : null,
+    );
   }
 
   Future<AdminSession> verifyMfa({
@@ -311,7 +358,10 @@ class AdminAppController extends ChangeNotifier {
   bool isBusy = false;
   String? errorMessage;
   String? challengeId;
+  String? mfaSetupSecret;
   AdminSession? session;
+
+  final AdminGoogleIdentityClient _googleIdentity = AdminGoogleIdentityClient();
 
   bool can(String permission) => session?.can(permission) ?? false;
 
@@ -325,6 +375,7 @@ class AdminAppController extends ChangeNotifier {
   void cancelMfa() {
     if (isBusy) return;
     challengeId = null;
+    mfaSetupSecret = null;
     errorMessage = null;
     notifyListeners();
   }
@@ -357,10 +408,34 @@ class AdminAppController extends ChangeNotifier {
     errorMessage = null;
     notifyListeners();
     try {
-      challengeId = await authRepository!.beginLogin(
+      final challenge = await authRepository!.beginLogin(
         email: email,
         password: password,
       );
+      challengeId = challenge.id;
+      mfaSetupSecret = challenge.setupSecret;
+    } catch (error) {
+      errorMessage = error.toString();
+    } finally {
+      isBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> beginGoogleLogin() async {
+    if (!backendConfigured || authRepository == null) {
+      errorMessage = 'عنوان واجهة الإدارة غير مضبوط في نسخة التطبيق.';
+      notifyListeners();
+      return;
+    }
+    isBusy = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      final idToken = await _googleIdentity.authenticate();
+      final challenge = await authRepository!.beginGoogleLogin(idToken: idToken);
+      challengeId = challenge.id;
+      mfaSetupSecret = challenge.setupSecret;
     } catch (error) {
       errorMessage = error.toString();
     } finally {
@@ -385,6 +460,7 @@ class AdminAppController extends ChangeNotifier {
         code: code,
       );
       challengeId = null;
+      mfaSetupSecret = null;
     } catch (error) {
       errorMessage = error.toString();
     } finally {
@@ -420,6 +496,7 @@ class AdminAppController extends ChangeNotifier {
     } finally {
       session = null;
       challengeId = null;
+      mfaSetupSecret = null;
       isBusy = false;
       notifyListeners();
     }
@@ -625,8 +702,8 @@ class _AdminSignInPageState extends State<_AdminSignInPage> {
                   Text(
                     adminText(
                       context,
-                      'هذا التطبيق مخصص للمالك والمشرفين الذين تمت دعوتهم فقط.',
-                      'This application is only for the owner and explicitly invited administrators.',
+                      'استخدم بيانات حساب RAVEN23 نفسها أو حساب Google المرتبط به. يجب منح الحساب صلاحية ADMIN مسبقًا.',
+                      'Use your existing RAVEN23 credentials or its linked Google account. ADMIN access must already be granted to that account.',
                     ),
                     style: const TextStyle(color: _muted, height: 1.5),
                   ),
@@ -656,8 +733,8 @@ class _AdminSignInPageState extends State<_AdminSignInPage> {
                       decoration: InputDecoration(
                         labelText: adminText(
                           context,
-                          'البريد الإداري',
-                          'Administrator email',
+                          'بريد حساب RAVEN23',
+                          'RAVEN23 account email',
                         ),
                         prefixIcon: const Icon(Icons.alternate_email),
                       ),
@@ -684,18 +761,40 @@ class _AdminSignInPageState extends State<_AdminSignInPage> {
                     Text(
                       adminText(
                         context,
-                        'أدخل رمز المصادقة متعدد العوامل. لم يتم إصدار جلسة إدارية بعد.',
-                        'Enter the multi-factor authentication code. No administrator session has been issued yet.',
+                        'أضف مفتاح الإعداد التالي إلى تطبيق Authenticator لديك، ثم أدخل الرمز المكوّن من 6 أرقام. احتفظ بالمفتاح سرًا.',
+                        'Add the setup key below to your authenticator app, then enter its six-digit code. Keep this key private.',
                       ),
-                      style: const TextStyle(color: _muted),
+                      style: const TextStyle(color: _muted, height: 1.5),
                     ),
+                    if (state.mfaSetupSecret != null) ...[
+                      const SizedBox(height: 12),
+                      SelectableText(
+                        state.mfaSetupSecret!,
+                        textAlign: TextAlign.center,
+                        textDirection: TextDirection.ltr,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        adminText(
+                          context,
+                          'هذه خطوة الإعداد الأولى فقط. لا تغلق الصفحة قبل إضافة المفتاح إلى تطبيق المصادقة.',
+                          'This is a one-time enrollment key. Add it to your authenticator before leaving this screen.',
+                        ),
+                        style: const TextStyle(color: _muted, fontSize: 12),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     TextField(
                       controller: _otp,
                       enabled: !state.isBusy,
                       keyboardType: TextInputType.number,
                       textDirection: TextDirection.ltr,
-                      maxLength: 8,
+                      maxLength: 6,
                       decoration: InputDecoration(
                         labelText: adminText(context, 'رمز التحقق', 'Verification code'),
                         prefixIcon: const Icon(Icons.verified_user_outlined),
@@ -727,6 +826,23 @@ class _AdminSignInPageState extends State<_AdminSignInPage> {
                                 : adminText(context, 'تسجيل الدخول', 'Sign in'),
                           ),
                   ),
+                  if (!mfa) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: state.isBusy || !state.backendConfigured
+                          ? null
+                          : state.beginGoogleLogin,
+                      icon: const Icon(Icons.account_circle_outlined),
+                      label: Text(
+                        adminText(context, 'المتابعة باستخدام Google', 'Continue with Google'),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(50),
+                        side: const BorderSide(color: _outline),
+                      ),
+                    ),
+                  ],
                   if (mfa)
                     TextButton(
                       onPressed: state.isBusy
@@ -743,8 +859,8 @@ class _AdminSignInPageState extends State<_AdminSignInPage> {
                   Text(
                     adminText(
                       context,
-                      'لا يوجد تسجيل عام أو دخول بحساب RAVEN23 العادي.',
-                      'Public registration and ordinary RAVEN23 account sign-in are not supported.',
+                      'لا يوجد تسجيل عام. سجّل بحساب RAVEN23 نفسه، ويجب أن يكون المالك قد منح هذا الحساب صلاحية ADMIN.',
+                      'There is no public registration. Sign in with the same RAVEN23 account after its owner grants ADMIN access.',
                     ),
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: _muted, fontSize: 12),

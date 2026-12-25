@@ -6,18 +6,18 @@ The dedicated Flutter administration client for the RAVEN23 ecosystem.
 
 - Work directly on `main`; do not create feature branches.
 - Keep all plans, decisions, audits, and CI evidence under `phases/`.
-- Do not modify `m5ham3ds/RAVEN23` or `m5ham3ds/RAVEN23-BACKEND` from this repository.
+- Keep the primary `m5ham3ds/RAVEN23` app read-only. Backend changes are allowed only within the owner's explicit cross-repository authorization and must be documented in both repositories.
 - Keep the RAVEN23 visual identity: red `#FF0000`, dark surfaces, Figtree typography, and Phosphor icon dependency.
 - Do not copy playback/download plugins, Firebase configuration, media permissions, or app signing material from the main media application.
 - Never commit owner credentials, admin tokens, invitations, signing keys, or backend secrets.
 
 ## Security boundary
 
-This app has no public registration and does not use RAVEN23 user login, Google user login, guest sessions, or ordinary user Sanctum tokens. Authentication is designed around a distinct administrator identity, a server-issued MFA challenge, and a separate administrator session.
+This app has no public registration or separate administrator password. It authenticates the existing canonical RAVEN23 user with that user's same email/password or linked verified Google identity. A separate active `admin_memberships` grant is still mandatory. A server-issued TOTP challenge must be completed before a separate, revocable ADMIN session is issued; ordinary RAVEN23 Sanctum tokens are never accepted by admin endpoints.
 
 The server must validate every administrator request and permission independently. Client-side role/permission checks only control presentation. The app fails closed if the admin API is missing, rejects the session, or cannot revalidate it.
 
-**The backend admin API does not exist yet.** The foundation and proposed API/security contract are recorded in `phases/`. Successful administrator authentication and live management actions remain unavailable until the separate backend identity, MFA, session, permission, and management endpoints are implemented and security-tested.
+**The backend API code now includes** email/password and Google admin authentication, TOTP enrollment/verification, separate admin sessions, server permission middleware, owner bootstrap, and administrator membership grant/list/update/revoke routes. These changes are not yet deployed to the live backend: first deploy and apply the additive migration, then run the owner bootstrap command. Other product-management endpoints (users, releases, announcements and runtime configuration) remain separate future work.
 
 This GitHub repository is currently public. Assume source code and APKs can be inspected or copied. Do not rely on app secrecy: server-side authorization is the effective access boundary. Repository visibility can be changed in GitHub settings if private source distribution is desired.
 
@@ -51,6 +51,6 @@ The generated Android application ID is `com.m5ham3ds.raven23admin`. The API URL
 
 ## Initial implementation status
 
-The first foundation includes bilingual Arabic/English UI, responsive navigation, RAVEN23 theme and typography, secure token storage, strict admin-only request paths, MFA-first sign-in, session revalidation, permission-aware sections, focused unit tests, and selectable single-ABI Android CI builds.
+The current foundation includes bilingual Arabic/English UI, responsive navigation, RAVEN23 theme and typography, secure token storage, strict admin-only request paths, same-account email/password and Google sign-in, first-use TOTP enrollment, session revalidation, permission-aware sections, focused unit tests, and selectable single-ABI Android CI builds. Google Android sign-in for distributed ADMIN APKs additionally requires the ADMIN package's Android OAuth client and the SHA-1 of a stable signing certificate.
 
 User management, announcements, release policy, runtime settings, administrator invitations, and audit records are represented by the client/API contract. Their live data and write operations remain unavailable until matching backend endpoints exist.

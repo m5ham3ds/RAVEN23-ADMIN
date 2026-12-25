@@ -43,9 +43,11 @@
 
 Namespace: `/api/v1/admin/*`. Laravel is the sole authorization authority.
 
-### Separate identity
+### Unified canonical identity
 
-Do not call `/api/v1/auth/login`, Google user login, guest login, ordinary `users` table, or ordinary-user Sanctum guard. Create a distinct administrator principal (e.g. `AdminIdentity`) stored separately, using a separate provider/guard and admin session/token system. An ordinary user token must fail at every admin route, even when the email address matches an invited admin.
+The owner-approved design uses the existing `users` row as the single canonical RAVEN23 identity. ADMIN membership is a separate `admin_memberships` record referencing `users.id`; it stores role, server permissions, activation state and encrypted TOTP secret. Email/password checks the existing user password hash, and Google verifies the existing ID token contract then resolves the same user by stable Google subject or safe verified-email linking. This must never create a second user/password identity.
+
+An ordinary Sanctum user token must fail at every admin route, even when its account has an active admin membership. ADMIN uses its own challenge flow, MFA confirmation, token hash store and revocable session middleware.
 
 ### Owner and enrollment
 
@@ -101,16 +103,17 @@ An old application build can be denied online API access by a server-enforced mi
 
 - Phase 00 repository audit: completed read-only.
 - Phase 01 Flutter foundation: source and CI scaffold prepared; CI acceptance pending.
-- Backend identity/API implementation: not present and not changed during this task.
-- Live login, user management, notifications, releases, and configuration: blocked until backend work is authorized, implemented, tested, and deployed.
+- Backend identity/API implementation: owner-approved and implemented in Phase19; CI and live deployment gates are tracked separately.
+- Live login requires the backend migration/deploy and one-time owner bootstrap. Google Android requires ADMIN package + stable signing SHA-1 registration.
+- User/release/notification/runtime-config operations remain blocked until their dedicated endpoints are implemented and security-tested.
 
 ## Security acceptance
 
 - Ordinary RAVEN23 accounts and bearer tokens cannot enter ADMIN.
-- Admin identities are separate from ordinary users.
+- Admin membership references the same canonical RAVEN23 user; only the membership and ADMIN session are separate.
 - MFA completes before an admin access token/session is issued.
 - Owner bootstrap is one-time and server-side; no public registration.
-- Invitations are single-use/short-lived and hashed at rest.
+- Only existing verified RAVEN23 accounts can be granted membership by a sufficiently privileged administrator; no public registration or second password exists.
 - Server permissions protect every read/write route and are revocable.
 - No locally cached role opens an app session offline.
 
@@ -205,3 +208,12 @@ An old application build can be denied online API access by a server-enforced mi
 - CI keeps `-Pdisable-abi-filtering=true`; the APK verifier remains unchanged and rejects every `.so` outside the selected ABI, while requiring `libapp.so` and `libflutter.so` under that ABI.
 - New tests cover Kotlin/Groovy release-block generation, all three choices, switching, idempotence, migration from the previous defaultConfig filter pair and legacy filter, unknown custom filters, invalid ABI, absent release filter, and Gradle layout/file ambiguity.
 - This correction affects only `RAVEN23-ADMIN`. The main app and backend remain unchanged. Phase 01 acceptance remains blocked until the next automatic ARM64 run produces an APK that passes the strict final ABI verifier.
+
+
+## Phase19 — Unified RAVEN23 identity and ADMIN authentication — 25 December 2026
+
+The owner explicitly approved the cross-repository implementation on 25 December. ADMIN now uses the existing RAVEN23 user email/password or its linked verified Google identity. Access still requires an explicit server-side membership. A TOTP challenge must complete before an independent, revocable admin session is issued; normal Sanctum tokens are rejected.
+
+Backend implementation: `RAVEN23-BACKEND` commit `d1f5ec65ce9f19bb84fd30b2c6067abc2cfccbd1`. ADMIN Flutter source changes add `google_sign_in 7.1.1`, the separate Google ID-token client, Google sign-in UI, and first-login authenticator setup. The ADMIN app ID remains `com.m5ham3ds.raven23admin`.
+
+Do not claim live access yet: Backend CI and ADMIN CI must pass on their final SHAs; then a separately authorized deployment/migration must occur, the first owner must be bootstrapped from the server CLI, and Google Android OAuth must be registered for ADMIN's stable signing SHA-1. The primary `RAVEN23` app repository remains unchanged.
