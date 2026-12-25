@@ -131,3 +131,16 @@ An old application build can be denied online API access by a server-enforced mi
 - Analysis found one remaining Dart style info: unnecessary interpolation braces in the authorization header. It is corrected in the following commit.
 - In the same correction, replace the temporary text-only mark with the exact RAVEN23 SVG mark sourced from the main app and add the existing Flutter SVG renderer dependency. Main app repository remains read-only.
 - Unit, APK, and package/ABI gates were not reached in this run. Another complete CI run is required.
+
+
+## CI failure diagnosis and ABI remediation — run #51810290142
+
+- Commit under test: `2c703d1653b00a7f70b956ef445c39026ae6d964`.
+- Formatting, `flutter analyze --fatal-infos`, all five security contract tests, and `assembleRelease` succeeded. APK was produced at 19.1 MB.
+- The sole failing step was `Verify APK package and ABI`: it found shared native libraries in at least one ABI directory other than `arm64-v8a`.
+- The generated Flutter 3.35.7 Kotlin Gradle template has no `defaultConfig.ndk.abiFilters` allow-list. Passing `--target-platform android-arm64` limits Flutter engine output but did not sufficiently constrain native libraries contributed by dependency AARs.
+- Repair: add an explicit `ndk { abiFilters += listOf("arm64-v8a") }` to the generated Kotlin Gradle `defaultConfig` (Groovy equivalent supported as a guarded fallback); fail the bootstrap if the expected app Gradle file or known structure is absent.
+- CI now confirms the generated Gradle allow-list, prints every packaged `.so` path before verification, explicitly names any unexpected ABI entries, and uploads a short-lived diagnostic artifact if a post-build gate fails.
+- The check is not relaxed: only `lib/arm64-v8a/*.so` is accepted.
+- Main app and backend repositories remain unchanged; this is an ADMIN-only build configuration repair.
+- The next CI run must pass analysis, tests, APK build, package identity and ARM64-only ABI verification before an APK is accepted.

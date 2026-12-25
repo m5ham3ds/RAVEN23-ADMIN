@@ -36,6 +36,23 @@ jobs:
       - name: Generate isolated Android host project
         run: bash tool/bootstrap_android.sh
 
+      - name: Confirm ARM64-only Gradle packaging
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f android/app/build.gradle.kts ]]; then
+            gradle_file="android/app/build.gradle.kts"
+            expected='abiFilters += listOf("arm64-v8a")'
+          elif [[ -f android/app/build.gradle ]]; then
+            gradle_file="android/app/build.gradle"
+            expected="abiFilters 'arm64-v8a'"
+          else
+            echo "Generated Android app Gradle file is missing." >&2
+            exit 1
+          fi
+          grep -Fq "$expected" "$gradle_file"
+          echo "Verified ARM64-only native packaging in $gradle_file"
+
       - name: Resolve dependencies
         run: flutter pub get
 
@@ -53,6 +70,22 @@ jobs:
           flutter build apk --release --target-platform android-arm64 \
             --dart-define=RAVEN23_ADMIN_API_URL=https://admin-api-not-configured.invalid/api/v1
 
+      - name: Report APK native library layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$apk"
+          echo "Native shared libraries packaged in the APK:"
+          native_entries="$(unzip -Z1 "$apk" | grep -E '^lib/[^/]+/[^/]+[.]so$' || true)"
+          if [[ -z "$native_entries" ]]; then
+            echo "No native shared libraries were found in the APK." >&2
+            exit 1
+          fi
+          printf '%s\\n' "$native_entries"
+          echo "ABI directories:"
+          printf '%s\\n' "$native_entries" | awk -F/ '{print $2}' | sort -u
+
       - name: Verify APK package and ABI
         shell: bash
         run: |
@@ -62,12 +95,24 @@ jobs:
           aapt="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort | tail -n1)"
           test -n "$aapt"
           package="$("$aapt" dump badging "$apk" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n1)"
-          test "$package" = "com.m5ham3ds.raven23admin"
-          unzip -Z1 "$apk" | grep -q '^lib/arm64-v8a/'
-          if unzip -Z1 "$apk" | grep -Eq '^lib/(armeabi-v7a|x86|x86_64)/'; then
-            echo "Unexpected non-ARM64 native libraries found" >&2
+          if [[ "$package" != "com.m5ham3ds.raven23admin" ]]; then
+            echo "Unexpected APK package: $package" >&2
             exit 1
           fi
+
+          native_entries="$(unzip -Z1 "$apk" | grep -E '^lib/[^/]+/[^/]+[.]so$' || true)"
+          if [[ -z "$native_entries" ]]; then
+            echo "APK has no native shared libraries." >&2
+            exit 1
+          fi
+          non_arm64="$(printf '%s\\n' "$native_entries" | grep -Ev '^lib/arm64-v8a/' || true)"
+          if [[ -n "$non_arm64" ]]; then
+            echo "Unexpected non-ARM64 native libraries found:" >&2
+            printf '%s\\n' "$non_arm64" >&2
+            exit 1
+          fi
+          printf '%s\\n' "$native_entries" | grep -q '^lib/arm64-v8a/'
+          echo "Verified package=$package; native ABI=arm64-v8a only."
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -76,3 +121,14 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload APK diagnostic on failure
+        if: failure() && hashFiles('build/app/outputs/flutter-apk/app-release.apk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAVEN23-ADMIN-failed-build-diagnostic
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/flutter-apk/app-release.apk.sha1
+          if-no-files-found: ignore
+          retention-days: 3
