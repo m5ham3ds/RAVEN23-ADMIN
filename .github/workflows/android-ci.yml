@@ -4,18 +4,30 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      abi:
+        description: Android architecture to build
+        required: true
+        type: choice
+        default: arm64-v8a
+        options:
+          - arm64-v8a
+          - armeabi-v7a
+          - x86_64
 
 permissions:
   contents: read
 
 concurrency:
-  group: raven23-admin-main
+  group: raven23-admin-${{ github.event_name == 'workflow_dispatch' && inputs.abi || 'arm64-v8a' }}
   cancel-in-progress: true
 
 jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      ANDROID_ABI: ${{ github.event_name == 'workflow_dispatch' && inputs.abi || 'arm64-v8a' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -33,26 +45,40 @@ jobs:
           flutter-version: '3.35.7'
           cache: true
 
-      - name: Generate isolated Android host project
-        run: bash tool/bootstrap_android.sh
+      - name: Validate selected Android ABI
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$ANDROID_ABI" in
+            arm64-v8a|armeabi-v7a|x86_64)
+              echo "Selected Android ABI: $ANDROID_ABI"
+              ;;
+            *)
+              echo "Unsupported Android ABI: $ANDROID_ABI" >&2
+              exit 1
+              ;;
+          esac
 
-      - name: Confirm ARM64-only Gradle packaging
+      - name: Generate isolated Android host project
+        run: bash tool/bootstrap_android.sh "$ANDROID_ABI"
+
+      - name: Confirm selected ABI Gradle packaging
         shell: bash
         run: |
           set -euo pipefail
           if [[ -f android/app/build.gradle.kts ]]; then
             gradle_file="android/app/build.gradle.kts"
-            expected_filter='abiFilters.addAll(listOf("arm64-v8a"))'
+            expected_filter="abiFilters.addAll(listOf(\"$ANDROID_ABI\"))"
           elif [[ -f android/app/build.gradle ]]; then
             gradle_file="android/app/build.gradle"
-            expected_filter="abiFilters.addAll(['arm64-v8a'])"
+            expected_filter="abiFilters.addAll(['$ANDROID_ABI'])"
           else
             echo "Generated Android app Gradle file is missing." >&2
             exit 1
           fi
           grep -Fq "abiFilters.clear()" "$gradle_file"
           grep -Fq "$expected_filter" "$gradle_file"
-          echo "Verified the Flutter defaults are cleared and only arm64-v8a is allowed in $gradle_file"
+          echo "Verified exactly one selected ABI in $gradle_file: $ANDROID_ABI"
 
       - name: Test Android ABI configuration
         run: python3 -m unittest discover -s tool -p 'test_*.py' -v
@@ -69,9 +95,22 @@ jobs:
       - name: Unit tests
         run: flutter test --reporter expanded --timeout 90s
 
-      - name: Build ARM64 release APK
+      - name: Build release APK for selected ABI
+        shell: bash
         run: |
-          flutter build apk --release --target-platform android-arm64 \
+          set -euo pipefail
+          case "$ANDROID_ABI" in
+            arm64-v8a) target_platform="android-arm64" ;;
+            armeabi-v7a) target_platform="android-arm" ;;
+            x86_64) target_platform="android-x64" ;;
+          esac
+          echo "Building $ANDROID_ABI using Flutter target $target_platform"
+          # Flutter 3.35.7 applies all three dependency ABI filters internally.
+          # Disable those defaults so the explicitly generated Gradle allow-list
+          # controls both Flutter and prebuilt AAR/JNI libraries.
+          flutter build apk --release \
+            --target-platform "$target_platform" \
+            -Pdisable-abi-filtering=true \
             --dart-define=RAVEN23_ADMIN_API_URL=https://admin-api-not-configured.invalid/api/v1
 
       - name: Report APK native library layout
@@ -80,17 +119,18 @@ jobs:
           set -euo pipefail
           apk="build/app/outputs/flutter-apk/app-release.apk"
           test -s "$apk"
+          echo "Selected ABI: $ANDROID_ABI"
           echo "Native shared libraries packaged in the APK:"
           native_entries="$(unzip -Z1 "$apk" | grep -E '^lib/[^/]+/[^/]+[.]so$' || true)"
           if [[ -z "$native_entries" ]]; then
             echo "No native shared libraries were found in the APK." >&2
             exit 1
           fi
-          printf '%s\\n' "$native_entries"
+          printf '%s\n' "$native_entries"
           echo "ABI directories:"
-          printf '%s\\n' "$native_entries" | awk -F/ '{print $2}' | sort -u
+          printf '%s\n' "$native_entries" | awk -F/ '{print $2}' | sort -u
 
-      - name: Verify APK package and ABI
+      - name: Verify APK package and selected ABI
         shell: bash
         run: |
           set -euo pipefail
@@ -109,19 +149,24 @@ jobs:
             echo "APK has no native shared libraries." >&2
             exit 1
           fi
-          non_arm64="$(printf '%s\\n' "$native_entries" | grep -Ev '^lib/arm64-v8a/' || true)"
-          if [[ -n "$non_arm64" ]]; then
-            echo "Unexpected non-ARM64 native libraries found:" >&2
-            printf '%s\\n' "$non_arm64" >&2
+          non_selected="$(printf '%s\n' "$native_entries" | grep -Ev "^lib/${ANDROID_ABI}/" || true)"
+          if [[ -n "$non_selected" ]]; then
+            echo "Unexpected native libraries outside selected ABI $ANDROID_ABI:" >&2
+            printf '%s\n' "$non_selected" >&2
             exit 1
           fi
-          printf '%s\\n' "$native_entries" | grep -q '^lib/arm64-v8a/'
-          echo "Verified package=$package; native ABI=arm64-v8a only."
+          for required_library in libapp.so libflutter.so; do
+            if ! printf '%s\n' "$native_entries" | grep -Fxq "lib/${ANDROID_ABI}/${required_library}"; then
+              echo "Missing required Flutter library: lib/${ANDROID_ABI}/${required_library}" >&2
+              exit 1
+            fi
+          done
+          echo "Verified package=$package; native ABI=$ANDROID_ABI only; Flutter engine and app libraries present."
 
-      - name: Upload APK
+      - name: Upload selected-ABI APK
         uses: actions/upload-artifact@v4
         with:
-          name: RAVEN23-ADMIN-arm64-apk
+          name: RAVEN23-ADMIN-${{ env.ANDROID_ABI }}-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
@@ -130,7 +175,7 @@ jobs:
         if: failure() && hashFiles('build/app/outputs/flutter-apk/app-release.apk') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: RAVEN23-ADMIN-failed-build-diagnostic
+          name: RAVEN23-ADMIN-${{ env.ANDROID_ABI }}-failed-build-diagnostic
           path: |
             build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/flutter-apk/app-release.apk.sha1

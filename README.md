@@ -30,17 +30,27 @@ Generate the isolated Android host project (the Android directory is generated r
 ```bash
 flutter create --platforms=android --org com.m5ham3ds --project-name raven23admin .
 flutter pub get
+python3 tool/configure_android_abi.py --abi arm64-v8a
 dart format lib test
 flutter analyze
 flutter test
 flutter build apk --release --target-platform android-arm64 \
+  -Pdisable-abi-filtering=true \
   --dart-define=RAVEN23_ADMIN_API_URL=https://your-backend-host.example/api/v1
 ```
+
+Supported single-ABI builds are `arm64-v8a` (`android-arm64`), `armeabi-v7a` (`android-arm`), and `x86_64` (`android-x64`). The `-Pdisable-abi-filtering=true` property disables Flutter 3.35.7's automatic all-ABI filters so the explicit Gradle selection also constrains prebuilt dependency JNI libraries.
+
+## GitHub Actions builds
+
+A push to `main` automatically builds **`arm64-v8a`**. To build another architecture, open **Actions → RAVEN23 ADMIN Android CI → Run workflow**, choose `armeabi-v7a`, `arm64-v8a`, or `x86_64` in the **Android architecture** input, and start the run. Each accepted run uploads a separate artifact named `RAVEN23-ADMIN-<abi>-apk` for 14 days.
+
+The APK gate rejects any native library outside the selected ABI and verifies that the selected ABI contains both `libapp.so` and `libflutter.so`. A failed verification uploads a diagnostic artifact only; it is not published as a successful build.
 
 The generated Android application ID is `com.m5ham3ds.raven23admin`. The API URL is configuration, not a credential. Do not embed secrets with `--dart-define`.
 
 ## Initial implementation status
 
-The first foundation includes bilingual Arabic/English UI, responsive navigation, RAVEN23 theme and typography, secure token storage, strict admin-only request paths, MFA-first sign-in, session revalidation, permission-aware sections, focused unit tests, and an ARM64 Android CI build.
+The first foundation includes bilingual Arabic/English UI, responsive navigation, RAVEN23 theme and typography, secure token storage, strict admin-only request paths, MFA-first sign-in, session revalidation, permission-aware sections, focused unit tests, and selectable single-ABI Android CI builds.
 
 User management, announcements, release policy, runtime settings, administrator invitations, and audit records are represented by the client/API contract. Their live data and write operations remain unavailable until matching backend endpoints exist.
