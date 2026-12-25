@@ -192,3 +192,16 @@ An old application build can be denied online API access by a server-enforced mi
 - The focused Python suite stopped the pipeline before dependency resolution/build due to a test-only typo: `other_abis` was referenced instead of the loop variable `other_abi` in the test that checks the other ABI options are absent from the generated Gradle allow-list.
 - Corrected the test variable reference. This does not change runtime or Gradle configuration. The three-ABI options, single-selection configuration, Flutter plugin filter-disable property, and strict APK verifier remain unchanged.
 - The following automatic `main` push run must pass the Python suite, build the ARM64 APK, and prove the APK contains no libraries outside `lib/arm64-v8a/` before the default build can be accepted.
+
+
+## Correction to ABI packaging diagnosis — run #51819913506, retry attempt
+
+- Run URL: https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/51819913506
+- The first attempt stopped during Gradle dependency resolution because Maven Central returned HTTP 429 for Kotlin artifacts. A retry of the same job passed dependency resolution, Dart analysis, and all unit tests.
+- The retry built the ARM64 APK successfully but the strict APK gate still found `lib/armeabi-v7a/libdartjni.so` and `lib/x86_64/libdartjni.so`. No successful APK was uploaded.
+- Root cause refined using the exact pinned Flutter 3.35.7 source (`packages/flutter_tools/gradle/src/main/kotlin/FlutterPlugin.kt`, `configureAbiWithoutSplits`): that release populates `buildTypes[*].ndk.abiFilters`, not only `defaultConfig.ndk.abiFilters`. The prior ADMIN generator placed the selected allow-list in `defaultConfig`, so it did not override the build-type filters.
+- The `-Pdisable-abi-filtering=true` property correctly disables Flutter's injected build-type defaults, but it must be paired with an explicit selected filter in `buildTypes.release.ndk.abiFilters`. Merely adding the filter under `defaultConfig` does not constrain this pinned Flutter release as required.
+- Corrective change: the ABI generator now migrates its previous ADMIN-managed filters out of `defaultConfig` and writes the exact singleton filter into `buildTypes.release`. It rejects custom/unknown filters in either location, supports the three configured ABIs in Kotlin and Groovy DSLs, and adds a read-only `--verify` mode that CI runs before dependency/build steps.
+- CI keeps `-Pdisable-abi-filtering=true`; the APK verifier remains unchanged and rejects every `.so` outside the selected ABI, while requiring `libapp.so` and `libflutter.so` under that ABI.
+- New tests cover Kotlin/Groovy release-block generation, all three choices, switching, idempotence, migration from the previous defaultConfig filter pair and legacy filter, unknown custom filters, invalid ABI, absent release filter, and Gradle layout/file ambiguity.
+- This correction affects only `RAVEN23-ADMIN`. The main app and backend remain unchanged. Phase 01 acceptance remains blocked until the next automatic ARM64 run produces an APK that passes the strict final ABI verifier.

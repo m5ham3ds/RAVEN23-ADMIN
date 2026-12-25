@@ -63,23 +63,7 @@ jobs:
         run: bash tool/bootstrap_android.sh "$ANDROID_ABI"
 
       - name: Confirm selected ABI Gradle packaging
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ -f android/app/build.gradle.kts ]]; then
-            gradle_file="android/app/build.gradle.kts"
-            expected_filter="abiFilters.addAll(listOf(\"$ANDROID_ABI\"))"
-          elif [[ -f android/app/build.gradle ]]; then
-            gradle_file="android/app/build.gradle"
-            expected_filter="abiFilters.addAll(['$ANDROID_ABI'])"
-          else
-            echo "Generated Android app Gradle file is missing." >&2
-            exit 1
-          fi
-          grep -Fq "abiFilters.clear()" "$gradle_file"
-          grep -Fq "$expected_filter" "$gradle_file"
-          echo "Verified exactly one selected ABI in $gradle_file: $ANDROID_ABI"
-
+        run: python3 tool/configure_android_abi.py --abi "$ANDROID_ABI" --verify
       - name: Test Android ABI configuration
         run: python3 -m unittest discover -s tool -p 'test_*.py' -v
 
@@ -105,9 +89,9 @@ jobs:
             x86_64) target_platform="android-x64" ;;
           esac
           echo "Building $ANDROID_ABI using Flutter target $target_platform"
-          # Flutter 3.35.7 applies all three dependency ABI filters internally.
-          # Disable those defaults so the explicitly generated Gradle allow-list
-          # controls both Flutter and prebuilt AAR/JNI libraries.
+          # Flutter 3.35.7 configures ABI filters on buildTypes, including release.
+          # Disable those defaults so our explicit buildTypes.release filter
+          # controls Flutter and prebuilt AAR/JNI libraries.
           flutter build apk --release \
             --target-platform "$target_platform" \
             -Pdisable-abi-filtering=true \

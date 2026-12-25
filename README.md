@@ -39,7 +39,7 @@ flutter build apk --release --target-platform android-arm64 \
   --dart-define=RAVEN23_ADMIN_API_URL=https://your-backend-host.example/api/v1
 ```
 
-Supported single-ABI builds are `arm64-v8a` (`android-arm64`), `armeabi-v7a` (`android-arm`), and `x86_64` (`android-x64`). The `-Pdisable-abi-filtering=true` property disables Flutter 3.35.7's automatic all-ABI filters so the explicit Gradle selection also constrains prebuilt dependency JNI libraries.
+Supported single-ABI builds are `arm64-v8a` (`android-arm64`), `armeabi-v7a` (`android-arm`), and `x86_64` (`android-x64`). The `-Pdisable-abi-filtering=true` property disables Flutter 3.35.7's automatic build-type ABI filters; the selected singleton ABI is then applied specifically to `buildTypes.release.ndk.abiFilters`, which constrains prebuilt dependency JNI libraries in the release APK.
 
 ## GitHub Actions builds
 
