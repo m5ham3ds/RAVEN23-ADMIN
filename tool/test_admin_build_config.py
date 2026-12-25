@@ -25,7 +25,7 @@ class AdminBuildConfigurationTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/android-ci.yml").read_text(encoding="utf-8")
         self.assertIn("raven23-admin-debug-signing-v1-${{ github.repository }}", workflow)
         self.assertIn("Verify APK signer matches the persistent ADMIN CI keystore", workflow)
-        self.assertIn("certificate SHA-1 digest:", workflow)
+        self.assertIn("tolower($0) ~ /certificate sha-1 digest:/", workflow)
 
 
 if __name__ == "__main__":
