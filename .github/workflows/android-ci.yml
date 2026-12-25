@@ -42,16 +42,17 @@ jobs:
           set -euo pipefail
           if [[ -f android/app/build.gradle.kts ]]; then
             gradle_file="android/app/build.gradle.kts"
-            expected='abiFilters += listOf("arm64-v8a")'
+            expected_filter='abiFilters.addAll(listOf("arm64-v8a"))'
           elif [[ -f android/app/build.gradle ]]; then
             gradle_file="android/app/build.gradle"
-            expected="abiFilters 'arm64-v8a'"
+            expected_filter="abiFilters.addAll(['arm64-v8a'])"
           else
             echo "Generated Android app Gradle file is missing." >&2
             exit 1
           fi
-          grep -Fq "$expected" "$gradle_file"
-          echo "Verified ARM64-only native packaging in $gradle_file"
+          grep -Fq "abiFilters.clear()" "$gradle_file"
+          grep -Fq "$expected_filter" "$gradle_file"
+          echo "Verified the Flutter defaults are cleared and only arm64-v8a is allowed in $gradle_file"
 
       - name: Test Android ABI configuration
         run: python3 -m unittest discover -s tool -p 'test_*.py' -v

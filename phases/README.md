@@ -153,3 +153,18 @@ An old application build can be denied online API access by a server-enforced mi
 - Added six Python unit tests: Kotlin DSL insertion, Groovy insertion, idempotence, rejection of unexpected existing filters, refusal of unknown Gradle layouts, and duplicate/missing Gradle file detection.
 - CI now runs these tests before Flutter dependency resolution and Android build.
 - No APK is accepted until all shared-library paths are enumerated and every native library is under `lib/arm64-v8a/`.
+
+
+
+## CI diagnosis and corrected ABI filtering — run #51812047318
+
+- Run URL: https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/51812047318
+- The Gradle/Flutter build succeeded and produced a 19.1 MB release APK. Formatting, Flutter analysis, all five Flutter security contract tests, and all six Python patcher tests passed.
+- The package/ABI gate correctly rejected two extra native entries: `lib/armeabi-v7a/libdartjni.so` and `lib/x86_64/libdartjni.so`. The ARM64 app/engine entries were present. The extra libraries came from Flutter's default ABI filter configuration, not from a defect in the app package ID or Flutter compilation.
+- Root cause: the previous patcher appended `arm64-v8a` to filters without clearing Flutter 3.35's automatically configured ABI set. As a result, the non-ARM64 dependency native libraries remained eligible for packaging.
+- Verified against Flutter's official migration guidance (page last updated 22 Dec 2026): for one APK with a custom architecture allow-list, clear the automatic filters then add the required ABI inside `defaultConfig.ndk`. The Flutter Gradle plugin's defaults and the effect of the target-platform flag are documented there.
+- Repair: Kotlin DSL now uses `abiFilters.clear()` followed by `abiFilters.addAll(listOf("arm64-v8a"))`; Groovy fallback uses the equivalent `clear()` and `addAll(['arm64-v8a'])`. The patcher upgrades only the exact legacy rule it previously wrote and fails closed for unknown/custom filters.
+- Added tests for Kotlin/Groovy insertion, idempotence, migration from the old rule in both DSLs, unexpected filters, unknown Gradle structures, and ambiguous/missing Gradle files. Local result: 8/8 passed.
+- CI's Gradle verification now checks both the clear operation and the exact one-ABI allow-list. The APK gate remains strict and continues to inspect every packaged `.so`; no non-ARM64 entries are exempted.
+- Phase 01 remains open until a complete CI run verifies the generated APK's package ID and confirms all native libraries are under `lib/arm64-v8a/`.
+- Scope: ADMIN repository only. `RAVEN23` and `RAVEN23-BACKEND` remain unchanged.
