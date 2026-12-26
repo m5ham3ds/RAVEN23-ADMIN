@@ -1216,9 +1216,19 @@ class _AdminShellState extends State<_AdminShell> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AdminAppController>();
+    // Keep the three primary mobile destinations present for every
+    // administrator. Sections without a grant render an access-denied state;
+    // their requests are still blocked by the client and server.
+    const primaryEndpoints = {
+      'admin/overview',
+      'admin/users',
+      'admin/notifications',
+    };
     final visible = _destinations
         .where((item) =>
-            item.endpoint == 'local/settings' || state.can(item.permission))
+            item.endpoint == 'local/settings' ||
+            primaryEndpoints.contains(item.endpoint) ||
+            state.can(item.permission))
         .toList();
 
     if (visible.isEmpty) {
