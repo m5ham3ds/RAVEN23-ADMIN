@@ -2512,7 +2512,22 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         icon: const Icon(Icons.person_remove_alt_1_outlined),
       );
     } else if (widget.endpoint == 'admin/releases') {
-      trailing = _releaseActionButton(context, item, controller);
+      final canEditDraft = item['status']?.toString() == 'draft' &&
+          controller.can('releases.publish');
+      final editButton = canEditDraft
+          ? IconButton(
+              tooltip: adminText(context, 'تعديل المسودة', 'Edit draft'),
+              onPressed: () => _editRelease(context, item),
+              icon: const Icon(Icons.edit_outlined),
+            )
+          : null;
+      final statusButton = _releaseActionButton(context, item, controller);
+      trailing = editButton != null && statusButton != null
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [editButton, statusButton],
+            )
+          : editButton ?? statusButton;
     }
 
     final title = widget.endpoint == 'admin/users'
@@ -2865,6 +2880,137 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       onPressed: () => _runReleaseAction(context, controller, id, action!),
       icon: Icon(icon),
     );
+  }
+
+  Future<void> _editRelease(
+    BuildContext context,
+    Map<dynamic, dynamic> item,
+  ) async {
+    final id = item['id']?.toString() ?? '';
+    if (id.isEmpty || item['status']?.toString() != 'draft') return;
+    final version = TextEditingController(text: item['version']?.toString() ?? '');
+    final build = TextEditingController(text: item['build_number']?.toString() ?? '');
+    final minimum = TextEditingController(text: item['minimum_supported_build']?.toString() ?? '');
+    final url = TextEditingController(text: item['download_url']?.toString() ?? '');
+    final notes = TextEditingController(text: item['release_notes']?.toString() ?? '');
+    String platform = item['platform']?.toString() ?? 'android';
+    String channel = item['channel']?.toString() ?? 'stable';
+    bool forceUpdate = item['force_update'] == true;
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(adminText(dialogContext, 'تعديل مسودة الإصدار', 'Edit release draft')),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<String>(
+                    value: platform,
+                    decoration: InputDecoration(labelText: adminText(dialogContext, 'المنصة', 'Platform')),
+                    items: const [
+                      DropdownMenuItem(value: 'android', child: Text('Android')),
+                      DropdownMenuItem(value: 'android_tv', child: Text('Android TV')),
+                    ],
+                    onChanged: (value) => setDialogState(() => platform = value ?? 'android'),
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    value: channel,
+                    decoration: InputDecoration(labelText: adminText(dialogContext, 'قناة الإصدار', 'Release channel')),
+                    items: [
+                      DropdownMenuItem(value: 'stable', child: Text(adminText(dialogContext, 'مستقر', 'Stable'))),
+                      DropdownMenuItem(value: 'beta', child: Text('Beta')),
+                    ],
+                    onChanged: (value) => setDialogState(() => channel = value ?? 'stable'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(controller: version, decoration: InputDecoration(labelText: adminText(dialogContext, 'رقم الإصدار', 'Version'))),
+                  const SizedBox(height: 8),
+                  TextField(controller: build, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: adminText(dialogContext, 'رقم البناء', 'Build number'))),
+                  const SizedBox(height: 8),
+                  TextField(controller: minimum, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: adminText(dialogContext, 'أقل بناء مدعوم (اختياري)', 'Minimum supported build (optional)'))),
+                  const SizedBox(height: 8),
+                  TextField(controller: url, keyboardType: TextInputType.url, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: adminText(dialogContext, 'رابط التنزيل HTTPS', 'HTTPS download URL'))),
+                  const SizedBox(height: 8),
+                  TextField(controller: notes, minLines: 2, maxLines: 5, decoration: InputDecoration(labelText: adminText(dialogContext, 'ملاحظات الإصدار', 'Release notes'))),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: forceUpdate,
+                    onChanged: (value) => setDialogState(() => forceUpdate = value ?? false),
+                    title: Text(adminText(dialogContext, 'تحديث إجباري', 'Mandatory update')),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(adminText(dialogContext, 'إلغاء', 'Cancel')),
+            ),
+            FilledButton(
+              onPressed: () {
+                final buildNumber = int.tryParse(build.text.trim());
+                final minimumBuild = minimum.text.trim().isEmpty ? null : int.tryParse(minimum.text.trim());
+                final uri = Uri.tryParse(url.text.trim());
+                if (version.text.trim().isEmpty ||
+                    buildNumber == null || buildNumber < 1 ||
+                    (minimum.text.trim().isNotEmpty && (minimumBuild == null || minimumBuild < 1 || minimumBuild > buildNumber)) ||
+                    uri == null || uri.scheme != 'https' || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
+                  return;
+                }
+                Navigator.of(dialogContext).pop({
+                  'platform': platform,
+                  'channel': channel,
+                  'version': version.text.trim(),
+                  'build_number': buildNumber,
+                  'minimum_supported_build': minimumBuild,
+                  'download_url': url.text.trim(),
+                  'release_notes': notes.text,
+                  'force_update': forceUpdate,
+                });
+              },
+              style: FilledButton.styleFrom(backgroundColor: _accent),
+              child: Text(adminText(dialogContext, 'حفظ المسودة', 'Save draft')),
+            ),
+          ],
+        ),
+      ),
+    );
+    version.dispose();
+    build.dispose();
+    minimum.dispose();
+    url.dispose();
+    notes.dispose();
+    if (result == null || !context.mounted) return;
+    final controller = context.read<AdminAppController>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await controller.updateRelease(
+        releaseId: id,
+        platform: result['platform'] as String,
+        channel: result['channel'] as String,
+        version: result['version'] as String,
+        buildNumber: result['build_number'] as int,
+        minimumSupportedBuild: result['minimum_supported_build'] as int?,
+        downloadUrl: result['download_url'] as String,
+        releaseNotes: result['release_notes'] as String,
+        forceUpdate: result['force_update'] as bool,
+      );
+      if (!mounted) return;
+      await _refresh();
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(
+        content: Text(adminText(context, 'تم تحديث مسودة الإصدار.', 'Release draft updated.')),
+      ));
+    } catch (error) {
+      if (mounted && messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    }
   }
 
   Future<void> _runReleaseAction(
@@ -3239,6 +3385,8 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
   Widget _announcementCard(Map<dynamic, dynamic> item, AdminAppController controller) {
     final id = item['id']?.toString() ?? '';
     final target = item['target_user_email']?.toString();
+    final canEdit = controller.can('notifications.publish');
+    final canDelete = controller.can('notifications.delete');
     return Card(
       child: ListTile(
         leading: const CircleAvatar(
@@ -3258,16 +3406,121 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
           maxLines: 4,
           overflow: TextOverflow.ellipsis,
         ),
-        trailing: controller.can('notifications.delete')
-            ? IconButton(
-                tooltip: adminText(context, 'حذف الإعلان', 'Delete announcement'),
-                onPressed: id.isEmpty ? null : () => _deleteAnnouncement(id),
-                icon: const Icon(Icons.delete_outline),
+        trailing: (canEdit || canDelete) && id.isNotEmpty
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (canEdit)
+                    IconButton(
+                      tooltip: adminText(context, 'تعديل الإعلان', 'Edit announcement'),
+                      onPressed: () => _editAnnouncement(item),
+                      icon: const Icon(Icons.edit_outlined),
+                    ),
+                  if (canDelete)
+                    IconButton(
+                      tooltip: adminText(context, 'حذف الإعلان', 'Delete announcement'),
+                      onPressed: () => _deleteAnnouncement(id),
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                ],
               )
             : null,
         onTap: () => _showRecordDetails(context, item),
       ),
     );
+  }
+
+  Future<void> _editAnnouncement(Map<dynamic, dynamic> item) async {
+    final id = item['id']?.toString() ?? '';
+    if (id.isEmpty) return;
+    final title = TextEditingController(text: item['title']?.toString() ?? '');
+    final body = TextEditingController(text: item['body']?.toString() ?? '');
+    String category = item['category']?.toString() ?? 'info';
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(adminText(dialogContext, 'تعديل الإعلان المنشور', 'Edit published announcement')),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: title,
+                    maxLength: 160,
+                    onChanged: (_) => setDialogState(() {}),
+                    decoration: InputDecoration(labelText: adminText(dialogContext, 'العنوان', 'Title')),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: body,
+                    minLines: 3,
+                    maxLines: 6,
+                    maxLength: 5000,
+                    onChanged: (_) => setDialogState(() {}),
+                    decoration: InputDecoration(labelText: adminText(dialogContext, 'المحتوى', 'Message')),
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    value: category,
+                    decoration: InputDecoration(labelText: adminText(dialogContext, 'التصنيف', 'Category')),
+                    items: [
+                      DropdownMenuItem(value: 'info', child: Text(adminText(dialogContext, 'معلومات', 'Information'))),
+                      DropdownMenuItem(value: 'warning', child: Text(adminText(dialogContext, 'تحذير', 'Warning'))),
+                      DropdownMenuItem(value: 'security', child: Text(adminText(dialogContext, 'أمان', 'Security'))),
+                      DropdownMenuItem(value: 'update', child: Text(adminText(dialogContext, 'تحديث', 'Update'))),
+                    ],
+                    onChanged: (value) => setDialogState(() => category = value ?? 'info'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(adminText(dialogContext, 'إلغاء', 'Cancel')),
+            ),
+            FilledButton(
+              onPressed: title.text.trim().length < 2 || body.text.trim().length < 2
+                  ? null
+                  : () => Navigator.of(dialogContext).pop({
+                        'title': title.text.trim(),
+                        'body': body.text.trim(),
+                        'category': category,
+                      }),
+              style: FilledButton.styleFrom(backgroundColor: _accent),
+              child: Text(adminText(dialogContext, 'حفظ التعديلات', 'Save changes')),
+            ),
+          ],
+        ),
+      ),
+    );
+    title.dispose();
+    body.dispose();
+    if (result == null || !mounted) return;
+    final controller = context.read<AdminAppController>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await controller.updateAnnouncement(
+        id,
+        title: result['title']!,
+        body: result['body']!,
+        category: result['category']!,
+      );
+      if (!mounted) return;
+      await _refresh();
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(
+        content: Text(adminText(context, 'تم تحديث الإعلان.', 'Announcement updated.')),
+      ));
+    } catch (error) {
+      if (mounted && messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    }
   }
 
   Future<void> _deleteAnnouncement(String id) async {
