@@ -2320,7 +2320,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
             if (widget.endpoint == 'admin/users') ...[
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
-                value: _userStatusFilter,
+                initialValue: _userStatusFilter,
                 decoration: InputDecoration(
                   labelText: adminText(context, 'تصفية الحسابات', 'Filter accounts'),
                   isDense: true,
@@ -2595,7 +2595,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     final controller = context.read<AdminAppController>();
     try {
       final raw = await controller.loadResource(
-        'admin/users/' + id,
+        'admin/users/$id',
         permission: 'users.read',
       );
       dynamic data = raw;
@@ -2642,7 +2642,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       if (wallet is Map) {
         details.add(MapEntry(
           adminText(context, 'المحفظة', 'Wallet'),
-          wallet.entries.map((entry) => entry.key.toString() + ': ' + entry.value.toString()).join('\n'),
+          wallet.entries.map((entry) => '${entry.key}: ${entry.value}').join('\n'),
         ));
       }
       final entitlements = item['entitlements'];
@@ -2650,7 +2650,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         details.add(MapEntry(
           adminText(context, 'الاستحقاقات', 'Entitlements'),
           entitlements.map((entry) => entry is Map
-              ? entry.entries.map((field) => field.key.toString() + ': ' + field.value.toString()).join(', ')
+              ? entry.entries.map((field) => '${field.key}: ${field.value}').join(', ')
               : entry.toString()).join('\n\n'),
         ));
       }
@@ -2926,7 +2926,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   DropdownButtonFormField<String>(
-                    value: platform,
+                    initialValue: platform,
                     decoration: InputDecoration(labelText: adminText(dialogContext, 'المنصة', 'Platform')),
                     items: const [
                       DropdownMenuItem(value: 'android', child: Text('Android')),
@@ -2936,7 +2936,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                   ),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
-                    value: channel,
+                    initialValue: channel,
                     decoration: InputDecoration(labelText: adminText(dialogContext, 'قناة الإصدار', 'Release channel')),
                     items: [
                       DropdownMenuItem(value: 'stable', child: Text(adminText(dialogContext, 'مستقر', 'Stable'))),
@@ -3220,7 +3220,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     dynamic data = raw;
     if (data is Map && data['data'] != null) data = data['data'];
 
-    final root = data is Map ? data as Map : null;
+    final root = data is Map ? data : null;
     final announcements = root != null && root['announcements'] is List
         ? List<dynamic>.from(root['announcements'] as List)
         : <dynamic>[];
@@ -3479,7 +3479,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                   ),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
-                    value: category,
+                    initialValue: category,
                     decoration: InputDecoration(labelText: adminText(dialogContext, 'التصنيف', 'Category')),
                     items: [
                       DropdownMenuItem(value: 'info', child: Text(adminText(dialogContext, 'معلومات', 'Information'))),
@@ -3515,7 +3515,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     );
     title.dispose();
     body.dispose();
-    if (result == null || !mounted) return;
+    if (result == null || !context.mounted) return;
     final controller = context.read<AdminAppController>();
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -3525,9 +3525,9 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         body: result['body']!,
         category: result['category']!,
       );
-      if (!mounted) return;
+      if (!context.mounted) return;
       await _refresh();
-      if (!mounted) return;
+      if (!context.mounted) return;
       messenger.showSnackBar(SnackBar(
         content: Text(adminText(context, 'تم تحديث الإعلان.', 'Announcement updated.')),
       ));
@@ -3566,9 +3566,9 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await controller.deleteAnnouncement(id);
-      if (!mounted) return;
+      if (!context.mounted) return;
       await _refresh();
-      if (!mounted) return;
+      if (!context.mounted) return;
       messenger.showSnackBar(SnackBar(
         content: Text(adminText(context, 'تم حذف الإعلان.', 'Announcement deleted.')),
       ));
@@ -3595,7 +3595,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
             ),
             Expanded(
               child: Text(
-                adminText(context, 'صفحة ' + page.toString() + ' من ' + lastPage.toString() + ' • ' + total.toString() + ' حساب', 'Page ' + page.toString() + ' of ' + lastPage.toString() + ' • ' + total.toString() + ' accounts'),
+                adminText(context, 'صفحة $page من $lastPage • $total حساب', 'Page $page of $lastPage • $total accounts'),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -3899,7 +3899,7 @@ class _AnnouncementComposerState extends State<_AnnouncementComposer> {
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
-                value: _category,
+                initialValue: _category,
                 decoration: InputDecoration(labelText: adminText(context, 'التصنيف', 'Category')),
                 items: [
                   DropdownMenuItem(value: 'info', child: Text(adminText(context, 'معلومات', 'Information'))),
@@ -4009,7 +4009,7 @@ class _RuntimeSettingsEditorState extends State<_RuntimeSettingsEditor> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _maintenanceMode,
-              activeColor: _accent,
+              activeThumbColor: _accent,
               onChanged: !canEdit || _saving ? null : (value) => setState(() => _maintenanceMode = value),
               title: Text(adminText(context, 'وضع الصيانة', 'Maintenance mode')),
               subtitle: Text(_maintenanceMode
@@ -4311,7 +4311,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
                 ),
                 if (balance > 0) ...[
                   const SizedBox(height: 12),
-                  Text(adminText(dialogContext, 'تنبيه: رصيد المحفظة الحالي ' + (balance / 100).toStringAsFixed(2) + ' ' + (wallet['currency']?.toString() ?? 'USD') + ' وسيُفقد مع حذف الحساب.', 'Warning: the current wallet balance is ' + (balance / 100).toStringAsFixed(2) + ' ' + (wallet['currency']?.toString() ?? 'USD') + ' and will be lost when the account is deleted.')),
+                  Text(adminText(dialogContext, 'تنبيه: رصيد المحفظة الحالي ${(balance / 100).toStringAsFixed(2)} ${wallet['currency']?.toString() ?? 'USD'} وسيُفقد مع حذف الحساب., 'Warning: the current wallet balance is ${(balance / 100).toStringAsFixed(2)} ${wallet['currency']?.toString() ?? 'USD'} and will be lost when the account is deleted.)),
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     value: acknowledge,
