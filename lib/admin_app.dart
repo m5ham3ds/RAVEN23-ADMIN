@@ -4107,7 +4107,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
     setState(() => _busy = true);
     try {
       await action();
-      if (!mounted) return;
+      if (!context.mounted) return;
       await widget.onChanged();
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(success)));
@@ -4145,7 +4145,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
       ),
     );
     reason.dispose();
-    if (value == null || !mounted) return;
+    if (value == null || !context.mounted) return;
     await _run(
       () => widget.controller.suspendUser(_id, reason: value),
       adminText(context, 'تم تعليق الحساب وإلغاء جلساته.', 'The account was suspended and its sessions revoked.'),
@@ -4158,7 +4158,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
       adminText(context, 'استعادة الحساب', 'Restore account'),
       adminText(context, 'سيُعاد السماح للحساب بتسجيل الدخول واستخدام الخدمات.', 'This account will be allowed to sign in and use the platform again.'),
     );
-    if (!ok) return;
+    if (!ok || !context.mounted) return;
     await _run(
       () => widget.controller.restoreUser(_id),
       adminText(context, 'تمت استعادة الحساب.', 'The account was restored.'),
@@ -4231,7 +4231,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
     );
     title.dispose();
     body.dispose();
-    if (result == null || !mounted) return;
+    if (result == null || !context.mounted) return;
     await _run(
       () => widget.controller.warnUser(_id, title: result['title']!, body: result['body']!),
       adminText(context, 'تم إرسال التحذير إلى صندوق المستخدم.', 'The warning was added to the user inbox.'),
@@ -4276,7 +4276,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
     );
     daysController.dispose();
     final days = int.tryParse(raw ?? '');
-    if (days == null || days < 1 || days > 3650 || !mounted) return;
+    if (days == null || days < 1 || days > 3650 || !context.mounted) return;
     await _run(
       () => widget.controller.updateUserEntitlement(_id, action: 'grant', days: days),
       adminText(context, 'تم منح إزالة الإعلانات وتسجيل الحدث.', 'Ad-free access was granted and recorded.'),
