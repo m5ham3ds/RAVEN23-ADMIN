@@ -4287,7 +4287,12 @@ class _UserActionPanelState extends State<_UserActionPanel> {
   Future<void> _delete() async {
     final emailController = TextEditingController();
     final wallet = widget.item['wallet'];
-    final balance = wallet is Map ? int.tryParse(wallet['balance_cents']?.toString() ?? '0') ?? 0 : 0;
+    final balance = wallet is Map
+        ? int.tryParse(wallet['balance_cents']?.toString() ?? '0') ?? 0
+        : 0;
+    final currency = wallet is Map
+        ? wallet['currency']?.toString() ?? 'USD'
+        : 'USD';
     bool acknowledge = false;
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -4311,7 +4316,13 @@ class _UserActionPanelState extends State<_UserActionPanel> {
                 ),
                 if (balance > 0) ...[
                   const SizedBox(height: 12),
-                  Text(adminText(dialogContext, 'تنبيه: رصيد المحفظة الحالي ${(balance / 100).toStringAsFixed(2)} ${wallet['currency']?.toString() ?? 'USD'} وسيُفقد مع حذف الحساب., 'Warning: the current wallet balance is ${(balance / 100).toStringAsFixed(2)} ${wallet['currency']?.toString() ?? 'USD'} and will be lost when the account is deleted.)),
+                  Text(
+                    adminText(
+                      dialogContext,
+                      'تنبيه: رصيد المحفظة الحالي ${(balance / 100).toStringAsFixed(2)} $currency وسيُفقد مع حذف الحساب.',
+                      'Warning: the current wallet balance is ${(balance / 100).toStringAsFixed(2)} $currency and will be lost when the account is deleted.',
+                    ),
+                  ),
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     value: acknowledge,
