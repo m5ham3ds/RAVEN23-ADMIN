@@ -2488,15 +2488,15 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       _releaseUrl.clear();
       _releaseNotes.clear();
       _forceUpdate = false;
-      if (!mounted) return;
+      if (!context.mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(successMessage)));
       await _refresh();
     } catch (error) {
-      if (messenger.mounted) {
+      if (context.mounted && messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     } finally {
-      if (mounted) setState(() => _creatingRelease = false);
+      if (context.mounted) setState(() => _creatingRelease = false);
     }
   }
 
@@ -2845,7 +2845,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         content: Text(adminText(context, 'تم تحديث الصلاحيات.', 'Permissions updated.')),
       ));
     } catch (error) {
-      if (messenger.mounted) {
+      if (context.mounted && messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     }
@@ -3015,14 +3015,14 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         releaseNotes: result['release_notes'] as String,
         forceUpdate: result['force_update'] as bool,
       );
-      if (!mounted) return;
+      if (!context.mounted) return;
       await _refresh();
-      if (!mounted) return;
+      if (!context.mounted) return;
       messenger.showSnackBar(SnackBar(
         content: Text(adminText(context, 'تم تحديث مسودة الإصدار.', 'Release draft updated.')),
       ));
     } catch (error) {
-      if (mounted && messenger.mounted) {
+      if (context.mounted && messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     }
@@ -3070,9 +3070,9 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     };
     try {
       await controller.updateReleaseStatus(id, action);
-      if (!mounted) return;
+      if (!context.mounted) return;
       await _refresh();
-      if (!mounted) return;
+      if (!context.mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(successMessage)));
     } catch (error) {
       if (mounted) {
@@ -3204,15 +3204,15 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         permissions: _administratorPermissions.toList(),
       );
       _administratorEmail.clear();
-      if (!mounted) return;
+      if (!context.mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(successMessage)));
       await _refresh();
     } catch (error) {
-      if (messenger.mounted) {
+      if (context.mounted && messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     } finally {
-      if (mounted) setState(() => _grantingAdministrator = false);
+      if (context.mounted) setState(() => _grantingAdministrator = false);
     }
   }
 
@@ -3532,7 +3532,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         content: Text(adminText(context, 'تم تحديث الإعلان.', 'Announcement updated.')),
       ));
     } catch (error) {
-      if (mounted && messenger.mounted) {
+      if (context.mounted && messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     }
@@ -3561,7 +3561,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !context.mounted) return;
     final controller = context.read<AdminAppController>();
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -3573,7 +3573,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         content: Text(adminText(context, 'تم حذف الإعلان.', 'Announcement deleted.')),
       ));
     } catch (error) {
-      if (mounted && messenger.mounted) {
+      if (context.mounted && messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     }
@@ -3752,14 +3752,14 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
 
     try {
       await controller.revokeAdministrator(membershipId);
-      if (!mounted) return;
+      if (!context.mounted) return;
       await _refresh();
-      if (!mounted) return;
-      if (messenger.mounted) {
+      if (!context.mounted) return;
+      if (context.mounted && messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(successMessage)));
       }
     } catch (error) {
-      if (messenger.mounted) {
+      if (context.mounted && messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     }
@@ -3850,14 +3850,14 @@ class _AnnouncementComposerState extends State<_AnnouncementComposer> {
       _title.clear();
       _body.clear();
       await widget.onPublished();
-      if (!mounted) return;
+      if (!context.mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(success)));
     } catch (error) {
-      if (mounted && messenger.mounted) {
+      if (context.mounted && messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (context.mounted) setState(() => _busy = false);
     }
   }
 
@@ -3976,14 +3976,14 @@ class _RuntimeSettingsEditorState extends State<_RuntimeSettingsEditor> {
         message: _message.text,
       );
       await widget.onSaved();
-      if (!mounted) return;
+      if (!context.mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(success)));
     } catch (error) {
-      if (mounted && messenger.mounted) {
+      if (context.mounted && messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (context.mounted) setState(() => _saving = false);
     }
   }
 
@@ -4094,7 +4094,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
         ],
       ),
     );
-    return result == true && mounted;
+    return result == true && context.mounted;
   }
 
   Future<void> _run(
@@ -4109,15 +4109,15 @@ class _UserActionPanelState extends State<_UserActionPanel> {
       await action();
       if (!context.mounted) return;
       await widget.onChanged();
-      if (!mounted) return;
+      if (!context.mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(success)));
       if (closeSheet) Navigator.of(context).pop();
     } catch (error) {
-      if (mounted && messenger.mounted) {
+      if (context.mounted && messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (context.mounted) setState(() => _busy = false);
     }
   }
 
@@ -4350,7 +4350,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
       ),
     );
     emailController.dispose();
-    if (result == null || !mounted) return;
+    if (result == null || !context.mounted) return;
     await _run(
       () => widget.controller.deleteUser(
         _id,
