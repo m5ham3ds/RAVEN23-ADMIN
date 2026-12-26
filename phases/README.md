@@ -241,3 +241,7 @@ Mobile bottom navigation, dedicated Settings, confirmed sign-out, redesigned ove
 
 
 **Phase22 navigation follow-up:** commit `7e7ec6c6c2bd6c67d6b069d99c47008c5e97f2c8` restores the mobile side drawer and replaces the desktop NavigationRail with a full persistent sidebar, while retaining the bottom navigation. See the Phase22 report for details.
+
+## Phase23 — Actionable ADMIN operations and management controls — 26 December 2026
+
+ADMIN now exposes real permission-gated user lifecycle actions, full user details, search/filter/pagination, in-app announcement create/edit/delete, supported runtime maintenance controls, draft release editing, and the existing administrator and release management workflows. Backend routes and feature tests were added for announcement and draft-release updates. Overview, audit history, diagnostics, Push outbox, wallet adjustments and profile identity changes remain read-only or unsupported where no approved mutation contract exists. See `PHASE-23-ADMIN-ACTIONABLE-OPERATIONS-2026-12-26.md` for route mapping, restrictions and acceptance gates.
