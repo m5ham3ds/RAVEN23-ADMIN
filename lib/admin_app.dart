@@ -2896,6 +2896,24 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     String platform = item['platform']?.toString() ?? 'android';
     String channel = item['channel']?.toString() ?? 'stable';
     bool forceUpdate = item['force_update'] == true;
+    bool isValidDraft() {
+      final buildNumber = int.tryParse(build.text.trim());
+      final minimumBuild = minimum.text.trim().isEmpty
+          ? null
+          : int.tryParse(minimum.text.trim());
+      final uri = Uri.tryParse(url.text.trim());
+      return version.text.trim().isNotEmpty &&
+          buildNumber != null &&
+          buildNumber > 0 &&
+          (minimum.text.trim().isEmpty ||
+              (minimumBuild != null &&
+                  minimumBuild > 0 &&
+                  minimumBuild <= buildNumber)) &&
+          uri != null &&
+          uri.scheme == 'https' &&
+          uri.host.isNotEmpty &&
+          uri.userInfo.isEmpty;
+    }
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -2927,15 +2945,15 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                     onChanged: (value) => setDialogState(() => channel = value ?? 'stable'),
                   ),
                   const SizedBox(height: 8),
-                  TextField(controller: version, decoration: InputDecoration(labelText: adminText(dialogContext, 'رقم الإصدار', 'Version'))),
+                  TextField(controller: version, onChanged: (_) => setDialogState(() {}), decoration: InputDecoration(labelText: adminText(dialogContext, 'رقم الإصدار', 'Version'))),
                   const SizedBox(height: 8),
-                  TextField(controller: build, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: adminText(dialogContext, 'رقم البناء', 'Build number'))),
+                  TextField(controller: build, onChanged: (_) => setDialogState(() {}), keyboardType: TextInputType.number, decoration: InputDecoration(labelText: adminText(dialogContext, 'رقم البناء', 'Build number'))),
                   const SizedBox(height: 8),
-                  TextField(controller: minimum, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: adminText(dialogContext, 'أقل بناء مدعوم (اختياري)', 'Minimum supported build (optional)'))),
+                  TextField(controller: minimum, onChanged: (_) => setDialogState(() {}), keyboardType: TextInputType.number, decoration: InputDecoration(labelText: adminText(dialogContext, 'أقل بناء مدعوم (اختياري)', 'Minimum supported build (optional)'))),
                   const SizedBox(height: 8),
-                  TextField(controller: url, keyboardType: TextInputType.url, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: adminText(dialogContext, 'رابط التنزيل HTTPS', 'HTTPS download URL'))),
+                  TextField(controller: url, onChanged: (_) => setDialogState(() {}), keyboardType: TextInputType.url, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: adminText(dialogContext, 'رابط التنزيل HTTPS', 'HTTPS download URL'))),
                   const SizedBox(height: 8),
-                  TextField(controller: notes, minLines: 2, maxLines: 5, decoration: InputDecoration(labelText: adminText(dialogContext, 'ملاحظات الإصدار', 'Release notes'))),
+                  TextField(controller: notes, onChanged: (_) => setDialogState(() {}), minLines: 2, maxLines: 5, decoration: InputDecoration(labelText: adminText(dialogContext, 'ملاحظات الإصدار', 'Release notes'))),
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     value: forceUpdate,
@@ -2952,27 +2970,24 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
               child: Text(adminText(dialogContext, 'إلغاء', 'Cancel')),
             ),
             FilledButton(
-              onPressed: () {
-                final buildNumber = int.tryParse(build.text.trim());
-                final minimumBuild = minimum.text.trim().isEmpty ? null : int.tryParse(minimum.text.trim());
-                final uri = Uri.tryParse(url.text.trim());
-                if (version.text.trim().isEmpty ||
-                    buildNumber == null || buildNumber < 1 ||
-                    (minimum.text.trim().isNotEmpty && (minimumBuild == null || minimumBuild < 1 || minimumBuild > buildNumber)) ||
-                    uri == null || uri.scheme != 'https' || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
-                  return;
-                }
-                Navigator.of(dialogContext).pop({
-                  'platform': platform,
-                  'channel': channel,
-                  'version': version.text.trim(),
-                  'build_number': buildNumber,
-                  'minimum_supported_build': minimumBuild,
-                  'download_url': url.text.trim(),
-                  'release_notes': notes.text,
-                  'force_update': forceUpdate,
-                });
-              },
+              onPressed: !isValidDraft()
+                  ? null
+                  : () {
+                      final buildNumber = int.parse(build.text.trim());
+                      final minimumBuild = minimum.text.trim().isEmpty
+                          ? null
+                          : int.parse(minimum.text.trim());
+                      Navigator.of(dialogContext).pop({
+                        'platform': platform,
+                        'channel': channel,
+                        'version': version.text.trim(),
+                        'build_number': buildNumber,
+                        'minimum_supported_build': minimumBuild,
+                        'download_url': url.text.trim(),
+                        'release_notes': notes.text,
+                        'force_update': forceUpdate,
+                      });
+                    },
               style: FilledButton.styleFrom(backgroundColor: _accent),
               child: Text(adminText(dialogContext, 'حفظ المسودة', 'Save draft')),
             ),
