@@ -233,3 +233,8 @@ The ADMIN CI placeholder API URL `.invalid` was the direct cause of the generic 
 ## Phase21 — Optional MFA and functional ADMIN surfaces — 26 December 2026
 
 The ADMIN client now accepts either a direct server-issued session (MFA disabled) or an MFA challenge (only when the account has explicitly enabled MFA). On explicit app logout the client also clears the Google Credential Manager sign-in state. New UI controls include user and audit search, overview/notification metrics, runtime diagnostics, and an Android release draft + publish/block/restore workflow. The backend implements the corresponding server-authorized routes. See the ADMIN Phase21 report and backend Phase21 report. Google Android OAuth still needs to be verified against the exact installed signer before device sign-in can be declared successful.
+
+
+## Phase22 — ADMIN navigation, interaction and management UX — 26 December 2026
+
+Mobile bottom navigation, dedicated Settings, confirmed sign-out, redesigned overview, spaced/tappable detail cards, administrator permission editing and release confirmation/HTTPS validation are implemented in ADMIN. Read the Phase22 report for verified boundaries: backend user lifecycle actions, campaign authoring/deletion and mutable runtime configuration are not currently API-backed; Google Android OAuth still needs the ADMIN package + installed APK signer SHA-1 and real-device verification.
