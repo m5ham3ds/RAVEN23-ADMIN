@@ -2488,15 +2488,15 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       _releaseUrl.clear();
       _releaseNotes.clear();
       _forceUpdate = false;
-      if (!context.mounted) return;
+      if (!mounted || !messenger.mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(successMessage)));
       await _refresh();
     } catch (error) {
-      if (context.mounted && messenger.mounted) {
+      if (messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     } finally {
-      if (context.mounted) setState(() => _creatingRelease = false);
+      if (mounted) setState(() => _creatingRelease = false);
     }
   }
 
@@ -2888,6 +2888,9 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
   ) async {
     final id = item['id']?.toString() ?? '';
     if (id.isEmpty || item['status']?.toString() != 'draft') return;
+    final controller = context.read<AdminAppController>();
+    final messenger = ScaffoldMessenger.of(context);
+    final successMessage = adminText(context, 'تم تحديث مسودة الإصدار.', 'Release draft updated.');
     final version = TextEditingController(text: item['version']?.toString() ?? '');
     final build = TextEditingController(text: item['build_number']?.toString() ?? '');
     final minimum = TextEditingController(text: item['minimum_supported_build']?.toString() ?? '');
@@ -3000,9 +3003,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     minimum.dispose();
     url.dispose();
     notes.dispose();
-    if (result == null || !context.mounted) return;
-    final controller = context.read<AdminAppController>();
-    final messenger = ScaffoldMessenger.of(context);
+    if (result == null || !mounted) return;
     try {
       await controller.updateRelease(
         releaseId: id,
@@ -3015,14 +3016,12 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         releaseNotes: result['release_notes'] as String,
         forceUpdate: result['force_update'] as bool,
       );
-      if (!context.mounted) return;
+      if (!mounted || !messenger.mounted) return;
       await _refresh();
-      if (!context.mounted) return;
-      messenger.showSnackBar(SnackBar(
-        content: Text(adminText(context, 'تم تحديث مسودة الإصدار.', 'Release draft updated.')),
-      ));
+      if (!mounted || !messenger.mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(successMessage)));
     } catch (error) {
-      if (context.mounted && messenger.mounted) {
+      if (messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     }
@@ -3039,6 +3038,13 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       'block' => adminText(context, 'حظر', 'block'),
       _ => adminText(context, 'استعادة', 'restore'),
     };
+    final successMessage = switch (action) {
+      'publish' => adminText(context, 'تم نشر الإصدار.', 'Release published.'),
+      'block' => adminText(context, 'تم حظر الإصدار.', 'Release blocked.'),
+      _ => adminText(context, 'تمت استعادة الإصدار.', 'Release restored.'),
+    };
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -3061,21 +3067,15 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         ],
       ),
     );
-    if (confirmed != true || !context.mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final successMessage = switch (action) {
-      'publish' => adminText(context, 'تم نشر الإصدار.', 'Release published.'),
-      'block' => adminText(context, 'تم حظر الإصدار.', 'Release blocked.'),
-      _ => adminText(context, 'تمت استعادة الإصدار.', 'Release restored.'),
-    };
+    if (confirmed != true || !navigator.mounted) return;
     try {
       await controller.updateReleaseStatus(id, action);
-      if (!context.mounted) return;
+      if (!mounted || !messenger.mounted) return;
       await _refresh();
-      if (!context.mounted) return;
+      if (!mounted || !messenger.mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(successMessage)));
     } catch (error) {
-      if (mounted) {
+      if (messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     }
@@ -3204,15 +3204,15 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         permissions: _administratorPermissions.toList(),
       );
       _administratorEmail.clear();
-      if (!context.mounted) return;
+      if (!mounted || !messenger.mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(successMessage)));
       await _refresh();
     } catch (error) {
-      if (context.mounted && messenger.mounted) {
+      if (messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     } finally {
-      if (context.mounted) setState(() => _grantingAdministrator = false);
+      if (mounted) setState(() => _grantingAdministrator = false);
     }
   }
 
@@ -3448,6 +3448,9 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
   Future<void> _editAnnouncement(Map<dynamic, dynamic> item) async {
     final id = item['id']?.toString() ?? '';
     if (id.isEmpty) return;
+    final controller = context.read<AdminAppController>();
+    final messenger = ScaffoldMessenger.of(context);
+    final successMessage = adminText(context, 'تم تحديث الإعلان.', 'Announcement updated.');
     final title = TextEditingController(text: item['title']?.toString() ?? '');
     final body = TextEditingController(text: item['body']?.toString() ?? '');
     String category = item['category']?.toString() ?? 'info';
@@ -3515,9 +3518,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     );
     title.dispose();
     body.dispose();
-    if (result == null || !context.mounted) return;
-    final controller = context.read<AdminAppController>();
-    final messenger = ScaffoldMessenger.of(context);
+    if (result == null || !mounted) return;
     try {
       await controller.updateAnnouncement(
         id,
@@ -3525,20 +3526,22 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         body: result['body']!,
         category: result['category']!,
       );
-      if (!context.mounted) return;
+      if (!mounted || !messenger.mounted) return;
       await _refresh();
-      if (!context.mounted) return;
-      messenger.showSnackBar(SnackBar(
-        content: Text(adminText(context, 'تم تحديث الإعلان.', 'Announcement updated.')),
-      ));
+      if (!mounted || !messenger.mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(successMessage)));
     } catch (error) {
-      if (context.mounted && messenger.mounted) {
+      if (messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     }
   }
 
   Future<void> _deleteAnnouncement(String id) async {
+    final controller = context.read<AdminAppController>();
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final successMessage = adminText(context, 'تم حذف الإعلان.', 'Announcement deleted.');
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -3561,19 +3564,15 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         ],
       ),
     );
-    if (confirmed != true || !context.mounted) return;
-    final controller = context.read<AdminAppController>();
-    final messenger = ScaffoldMessenger.of(context);
+    if (confirmed != true || !navigator.mounted) return;
     try {
       await controller.deleteAnnouncement(id);
-      if (!context.mounted) return;
+      if (!mounted || !messenger.mounted) return;
       await _refresh();
-      if (!context.mounted) return;
-      messenger.showSnackBar(SnackBar(
-        content: Text(adminText(context, 'تم حذف الإعلان.', 'Announcement deleted.')),
-      ));
+      if (!mounted || !messenger.mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(successMessage)));
     } catch (error) {
-      if (context.mounted && messenger.mounted) {
+      if (messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     }
@@ -3707,6 +3706,10 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
   ) async {
     final membershipId = item['id']?.toString() ?? '';
     if (membershipId.isEmpty || item['role']?.toString() == 'owner') return;
+    final controller = context.read<AdminAppController>();
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final successMessage = adminText(context, 'تم إلغاء صلاحية المشرف.', 'Administrator access was revoked.');
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -3740,26 +3743,16 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         ],
       ),
     );
-    if (confirmed != true || !context.mounted) return;
-
-    final controller = context.read<AdminAppController>();
-    final messenger = ScaffoldMessenger.of(context);
-    final successMessage = adminText(
-      context,
-      'تم إلغاء صلاحية المشرف.',
-      'Administrator access was revoked.',
-    );
+    if (confirmed != true || !navigator.mounted) return;
 
     try {
       await controller.revokeAdministrator(membershipId);
-      if (!context.mounted) return;
+      if (!mounted || !messenger.mounted) return;
       await _refresh();
-      if (!context.mounted) return;
-      if (context.mounted && messenger.mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(successMessage)));
-      }
+      if (!mounted || !messenger.mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(successMessage)));
     } catch (error) {
-      if (context.mounted && messenger.mounted) {
+      if (messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     }
