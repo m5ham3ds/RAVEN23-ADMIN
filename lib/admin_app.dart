@@ -3813,6 +3813,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
     await _run(
       () => widget.controller.suspendUser(_id, reason: value),
       adminText(context, 'تم تعليق الحساب وإلغاء جلساته.', 'The account was suspended and its sessions revoked.'),
+      closeSheet: true,
     );
   }
 
@@ -3825,6 +3826,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
     await _run(
       () => widget.controller.restoreUser(_id),
       adminText(context, 'تمت استعادة الحساب.', 'The account was restored.'),
+      closeSheet: true,
     );
   }
 
@@ -3837,6 +3839,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
     await _run(
       () => widget.controller.revokeUserSessions(_id),
       adminText(context, 'تم إلغاء جلسات المستخدم.', 'User sessions were revoked.'),
+      closeSheet: true,
     );
   }
 
@@ -3896,6 +3899,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
     await _run(
       () => widget.controller.warnUser(_id, title: result['title']!, body: result['body']!),
       adminText(context, 'تم إرسال التحذير إلى صندوق المستخدم.', 'The warning was added to the user inbox.'),
+      closeSheet: true,
     );
   }
 
@@ -3909,6 +3913,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
       await _run(
         () => widget.controller.updateUserEntitlement(_id, action: 'revoke'),
         adminText(context, 'تم إلغاء الاستحقاق.', 'The entitlement was revoked.'),
+        closeSheet: true,
       );
       return;
     }
@@ -3939,6 +3944,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
     await _run(
       () => widget.controller.updateUserEntitlement(_id, action: 'grant', days: days),
       adminText(context, 'تم منح إزالة الإعلانات وتسجيل الحدث.', 'Ad-free access was granted and recorded.'),
+      closeSheet: true,
     );
   }
 
