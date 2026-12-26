@@ -238,3 +238,6 @@ The ADMIN client now accepts either a direct server-issued session (MFA disabled
 ## Phase22 — ADMIN navigation, interaction and management UX — 26 December 2026
 
 Mobile bottom navigation, dedicated Settings, confirmed sign-out, redesigned overview, spaced/tappable detail cards, administrator permission editing and release confirmation/HTTPS validation are implemented in ADMIN. Read the Phase22 report for verified boundaries: backend user lifecycle actions, campaign authoring/deletion and mutable runtime configuration are not currently API-backed; Google Android OAuth still needs the ADMIN package + installed APK signer SHA-1 and real-device verification.
+
+
+**Phase22 navigation follow-up:** commit `7e7ec6c6c2bd6c67d6b069d99c47008c5e97f2c8` restores the mobile side drawer and replaces the desktop NavigationRail with a full persistent sidebar, while retaining the bottom navigation. See the Phase22 report for details.
