@@ -680,6 +680,33 @@ class AdminAppController extends ChangeNotifier {
     );
   }
 
+  Future<void> updateAnnouncement(
+    String id, {
+    required String title,
+    required String body,
+    required String category,
+  }) async {
+    if (!can('notifications.publish')) {
+      throw const AdminApiException('Announcement edit permission is required.');
+    }
+    if (id.trim().isEmpty || title.trim().length < 2 || body.trim().length < 2 ||
+        !const {'info', 'warning', 'security', 'update'}.contains(category)) {
+      throw const AdminApiException('Invalid announcement details.');
+    }
+    final client = apiClient;
+    if (client == null) {
+      throw const AdminApiException('The administrator API is not configured.');
+    }
+    await client.patchAdmin(
+      'admin/notifications/announcements/$id',
+      data: {
+        'title': title.trim(),
+        'body': body.trim(),
+        'category': category,
+      },
+    );
+  }
+
   Future<void> deleteAnnouncement(String id) async {
     if (!can('notifications.delete')) {
       throw const AdminApiException('Notification deletion permission is required.');
@@ -778,6 +805,47 @@ class AdminAppController extends ChangeNotifier {
         'channel': 'stable',
         'version': version.trim(),
         'build_number': buildNumber,
+        'download_url': downloadUrl.trim(),
+        'release_notes': releaseNotes.trim(),
+        'force_update': forceUpdate,
+      },
+    );
+  }
+
+  Future<void> updateRelease({
+    required String releaseId,
+    required String platform,
+    required String channel,
+    required String version,
+    required int buildNumber,
+    int? minimumSupportedBuild,
+    required String downloadUrl,
+    required String releaseNotes,
+    required bool forceUpdate,
+  }) async {
+    if (!can('releases.publish')) {
+      throw const AdminApiException('Release edit permission is required.');
+    }
+    if (releaseId.trim().isEmpty || buildNumber < 1 ||
+        (minimumSupportedBuild != null && minimumSupportedBuild > buildNumber)) {
+      throw const AdminApiException('Invalid release metadata.');
+    }
+    final uri = Uri.tryParse(downloadUrl.trim());
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
+      throw const AdminApiException('A valid HTTPS download URL is required.');
+    }
+    final client = apiClient;
+    if (client == null) {
+      throw const AdminApiException('The administrator API is not configured.');
+    }
+    await client.putAdmin(
+      'admin/releases/$releaseId',
+      data: {
+        'platform': platform,
+        'channel': channel,
+        'version': version.trim(),
+        'build_number': buildNumber,
+        'minimum_supported_build': minimumSupportedBuild,
         'download_url': downloadUrl.trim(),
         'release_notes': releaseNotes.trim(),
         'force_update': forceUpdate,
