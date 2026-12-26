@@ -1313,7 +1313,7 @@ class _AdminShellState extends State<_AdminShell> {
     final selected = visible[index];
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final primary = visible.where((item) => const {
-          'admin/overview', 'admin/users', 'admin/notifications',
+          'admin/overview', 'admin/users', 'admin/notifications', 'admin/releases',
         }.contains(item.endpoint)).toList();
     final moreSelected =
         !primary.any((item) => item.endpoint == selected.endpoint);
@@ -1502,12 +1502,12 @@ class _AdminSettingsPage extends StatelessWidget {
     final session = state.session;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final margin = constraints.maxWidth >= 700 ? 28.0 : 16.0;
+        final margin = constraints.maxWidth >= 700 ? 22.0 : 12.0;
         return ListView(
-          padding: EdgeInsets.fromLTRB(margin, 22, margin, 36),
+          padding: EdgeInsets.fromLTRB(margin, 14, margin, 24),
           children: [
             Text(adminText(context, 'الإعدادات', 'Settings'),
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
             Text(adminText(context, 'إدارة تفضيلات التطبيق والجلسة الإدارية.', 'Manage app preferences and your administrator session.'),
                 style: const TextStyle(color: _muted)),
@@ -2027,11 +2027,11 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                   ]);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Card(
         clipBehavior: Clip.antiAlias,
         child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
           leading: const CircleAvatar(
             backgroundColor: _raised,
             child: Icon(Icons.circle, size: 10, color: _accent),
@@ -2488,10 +2488,10 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
               children: [
                 for (final entry in metricEntries)
                   SizedBox(
-                    width: 210,
+                    width: ((MediaQuery.sizeOf(context).width - 52) / 2).clamp(132.0, 190.0),
                     child: Card(
                       child: Padding(
-                        padding: const EdgeInsets.all(18),
+                        padding: const EdgeInsets.all(12),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -2503,7 +2503,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                             Text(
                               entry.value.toString(),
                               style: const TextStyle(
-                                fontSize: 28,
+                                fontSize: 22,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
@@ -2590,7 +2590,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               colors: [_surface, _raised],
