@@ -3255,6 +3255,575 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
   }
 }
 
+
+class _AnnouncementComposer extends StatefulWidget {
+  const _AnnouncementComposer({
+    required this.controller,
+    required this.onPublished,
+  });
+
+  final AdminAppController controller;
+  final Future<void> Function() onPublished;
+
+  @override
+  State<_AnnouncementComposer> createState() => _AnnouncementComposerState();
+}
+
+class _AnnouncementComposerState extends State<_AnnouncementComposer> {
+  final _title = TextEditingController();
+  final _body = TextEditingController();
+  String _category = 'info';
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _body.dispose();
+    super.dispose();
+  }
+
+  Future<void> _publish() async {
+    if (_title.text.trim().length < 2 || _body.text.trim().length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(adminText(context, 'أدخل عنوانًا ومحتوى صحيحين.', 'Enter a valid title and message.')),
+      ));
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final success = adminText(context, 'تم نشر الإعلان في صندوق RAVEN23 الداخلي.', 'The announcement was published to the RAVEN23 in-app inbox.');
+    setState(() => _busy = true);
+    try {
+      await widget.controller.publishAnnouncement(
+        title: _title.text,
+        body: _body.text,
+        category: _category,
+      );
+      _title.clear();
+      _body.clear();
+      await widget.onPublished();
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(success)));
+    } catch (error) {
+      if (mounted && messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                adminText(context, 'نشر إعلان داخل التطبيق', 'Publish an in-app announcement'),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                adminText(
+                  context,
+                  'سيظهر الإعلان في صندوق الإعلانات داخل RAVEN23. هذا لا يرسل إشعار Push إلى الهاتف.',
+                  'The announcement appears in the RAVEN23 in-app inbox. This does not send a device push notification.',
+                ),
+                style: const TextStyle(color: _muted, height: 1.4),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _title,
+                enabled: !_busy,
+                maxLength: 160,
+                decoration: InputDecoration(labelText: adminText(context, 'عنوان الإعلان', 'Announcement title')),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _body,
+                enabled: !_busy,
+                minLines: 3,
+                maxLines: 6,
+                maxLength: 5000,
+                decoration: InputDecoration(labelText: adminText(context, 'محتوى الإعلان', 'Announcement message')),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: _category,
+                decoration: InputDecoration(labelText: adminText(context, 'التصنيف', 'Category')),
+                items: [
+                  DropdownMenuItem(value: 'info', child: Text(adminText(context, 'معلومات', 'Information'))),
+                  DropdownMenuItem(value: 'warning', child: Text(adminText(context, 'تحذير', 'Warning'))),
+                  DropdownMenuItem(value: 'security', child: Text(adminText(context, 'أمان', 'Security'))),
+                  DropdownMenuItem(value: 'update', child: Text(adminText(context, 'تحديث', 'Update'))),
+                ],
+                onChanged: _busy ? null : (value) => setState(() => _category = value ?? 'info'),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: _busy ? null : _publish,
+                icon: _busy
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.campaign_outlined),
+                label: Text(adminText(context, 'نشر الإعلان', 'Publish announcement')),
+                style: FilledButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _RuntimeSettingsEditor extends StatefulWidget {
+  const _RuntimeSettingsEditor({
+    required this.settings,
+    required this.controller,
+    required this.onSaved,
+  });
+
+  final Map<String, dynamic> settings;
+  final AdminAppController controller;
+  final Future<void> Function() onSaved;
+
+  @override
+  State<_RuntimeSettingsEditor> createState() => _RuntimeSettingsEditorState();
+}
+
+class _RuntimeSettingsEditorState extends State<_RuntimeSettingsEditor> {
+  late bool _maintenanceMode;
+  late final TextEditingController _message;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _maintenanceMode = widget.settings['maintenance_mode'] == true;
+    _message = TextEditingController(text: widget.settings['maintenance_message']?.toString() ?? '');
+  }
+
+  @override
+  void didUpdateWidget(covariant _RuntimeSettingsEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_saving && oldWidget.settings != widget.settings) {
+      _maintenanceMode = widget.settings['maintenance_mode'] == true;
+      _message.text = widget.settings['maintenance_message']?.toString() ?? '';
+    }
+  }
+
+  @override
+  void dispose() {
+    _message.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final success = adminText(context, 'تم حفظ إعدادات الصيانة وتسجيلها في سجل العمليات.', 'Maintenance settings saved and recorded in the audit log.');
+    setState(() => _saving = true);
+    try {
+      await widget.controller.updateRuntimeSettings(
+        maintenanceMode: _maintenanceMode,
+        message: _message.text,
+      );
+      await widget.onSaved();
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(success)));
+    } catch (error) {
+      if (mounted && messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canEdit = widget.controller.can('config.write');
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              adminText(context, 'التحكم الفعلي في النظام', 'Live system controls'),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              adminText(context, 'تغيير وضع الصيانة ورسالة الصيانة العامة. لا تُعرض مفاتيح البيئة أو الأسرار هنا.', 'Change maintenance mode and its public message. Environment variables and secrets are never exposed here.'),
+              style: const TextStyle(color: _muted, height: 1.4),
+            ),
+            const SizedBox(height: 10),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _maintenanceMode,
+              activeColor: _accent,
+              onChanged: !canEdit || _saving ? null : (value) => setState(() => _maintenanceMode = value),
+              title: Text(adminText(context, 'وضع الصيانة', 'Maintenance mode')),
+              subtitle: Text(_maintenanceMode
+                  ? adminText(context, 'مفعّل: ستُرفض عمليات دخول المستخدمين العادية.', 'Enabled: ordinary user sign-in and platform access are blocked.')
+                  : adminText(context, 'متوقف: المنظومة تعمل بصورة طبيعية.', 'Disabled: the platform operates normally.')),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _message,
+              enabled: canEdit && !_saving,
+              maxLength: 500,
+              minLines: 2,
+              maxLines: 4,
+              decoration: InputDecoration(labelText: adminText(context, 'رسالة الصيانة', 'Maintenance message')),
+            ),
+            if (!canEdit)
+              Text(
+                adminText(context, 'تحتاج إلى صلاحية config.write لتعديل هذه الإعدادات.', 'The config.write permission is required to change these settings.'),
+                style: const TextStyle(color: _muted),
+              ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: !canEdit || _saving ? null : _save,
+              icon: _saving
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Icon(Icons.save_outlined),
+              label: Text(adminText(context, 'حفظ إعدادات النظام', 'Save system settings')),
+              style: FilledButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _UserActionPanel extends StatefulWidget {
+  const _UserActionPanel({
+    required this.item,
+    required this.controller,
+    required this.onChanged,
+  });
+
+  final Map<dynamic, dynamic> item;
+  final AdminAppController controller;
+  final Future<void> Function() onChanged;
+
+  @override
+  State<_UserActionPanel> createState() => _UserActionPanelState();
+}
+
+class _UserActionPanelState extends State<_UserActionPanel> {
+  bool _busy = false;
+
+  String get _id => widget.item['id']?.toString() ?? '';
+  String get _email => widget.item['email']?.toString() ?? '';
+  bool get _isAdmin => widget.item['is_admin'] == true;
+
+  bool get _hasActiveAdFree {
+    final values = widget.item['entitlements'];
+    if (values is! List) return false;
+    return values.any((value) =>
+        value is Map && value['code'] == 'ad_free' && value['active'] == true);
+  }
+
+  Future<bool> _confirm(String title, String message) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(adminText(dialogContext, 'إلغاء', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: _accent),
+            child: Text(adminText(dialogContext, 'تأكيد', 'Confirm')),
+          ),
+        ],
+      ),
+    );
+    return result == true && mounted;
+  }
+
+  Future<void> _run(
+    Future<void> Function() action,
+    String success, {
+    bool closeSheet = false,
+  }) async {
+    if (_busy) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      await action();
+      if (!mounted) return;
+      await widget.onChanged();
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(success)));
+      if (closeSheet) Navigator.of(context).pop();
+    } catch (error) {
+      if (mounted && messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _suspend() async {
+    final reason = TextEditingController();
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(adminText(dialogContext, 'تعليق حساب المستخدم', 'Suspend user account')),
+        content: TextField(
+          controller: reason,
+          minLines: 2,
+          maxLines: 4,
+          maxLength: 500,
+          decoration: InputDecoration(labelText: adminText(dialogContext, 'سبب التعليق', 'Reason for suspension')),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(adminText(dialogContext, 'إلغاء', 'Cancel'))),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(reason.text.trim()),
+            style: FilledButton.styleFrom(backgroundColor: _accent),
+            child: Text(adminText(dialogContext, 'تعليق الحساب', 'Suspend account')),
+          ),
+        ],
+      ),
+    );
+    reason.dispose();
+    if (value == null || !mounted) return;
+    await _run(
+      () => widget.controller.suspendUser(_id, reason: value),
+      adminText(context, 'تم تعليق الحساب وإلغاء جلساته.', 'The account was suspended and its sessions revoked.'),
+    );
+  }
+
+  Future<void> _restore() async {
+    final ok = await _confirm(
+      adminText(context, 'استعادة الحساب', 'Restore account'),
+      adminText(context, 'سيُعاد السماح للحساب بتسجيل الدخول واستخدام الخدمات.', 'This account will be allowed to sign in and use the platform again.'),
+    );
+    if (!ok) return;
+    await _run(
+      () => widget.controller.restoreUser(_id),
+      adminText(context, 'تمت استعادة الحساب.', 'The account was restored.'),
+    );
+  }
+
+  Future<void> _revokeSessions() async {
+    final ok = await _confirm(
+      adminText(context, 'إلغاء جلسات المستخدم', 'Revoke user sessions'),
+      adminText(context, 'سيتم إبطال جميع جلسات RAVEN23 النشطة لهذا المستخدم.', 'All active RAVEN23 user sessions will be invalidated.'),
+    );
+    if (!ok) return;
+    await _run(
+      () => widget.controller.revokeUserSessions(_id),
+      adminText(context, 'تم إلغاء جلسات المستخدم.', 'User sessions were revoked.'),
+    );
+  }
+
+  Future<void> _warn() async {
+    final title = TextEditingController();
+    final body = TextEditingController();
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(adminText(dialogContext, 'إرسال تحذير للمستخدم', 'Send user warning')),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: title, maxLength: 160, decoration: InputDecoration(labelText: adminText(dialogContext, 'عنوان التحذير', 'Warning title'))),
+              const SizedBox(height: 8),
+              TextField(controller: body, minLines: 3, maxLines: 5, maxLength: 5000, decoration: InputDecoration(labelText: adminText(dialogContext, 'نص التحذير', 'Warning message'))),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(adminText(dialogContext, 'إلغاء', 'Cancel'))),
+          FilledButton(
+            onPressed: title.text.trim().length < 2 || body.text.trim().length < 2
+                ? null
+                : () => Navigator.of(dialogContext).pop({'title': title.text.trim(), 'body': body.text.trim()}),
+            style: FilledButton.styleFrom(backgroundColor: _accent),
+            child: Text(adminText(dialogContext, 'إرسال التحذير', 'Send warning')),
+          ),
+        ],
+      ),
+    );
+    title.dispose();
+    body.dispose();
+    if (result == null || !mounted) return;
+    await _run(
+      () => widget.controller.warnUser(_id, title: result['title']!, body: result['body']!),
+      adminText(context, 'تم إرسال التحذير إلى صندوق المستخدم.', 'The warning was added to the user inbox.'),
+    );
+  }
+
+  Future<void> _manageEntitlement() async {
+    if (_hasActiveAdFree) {
+      final ok = await _confirm(
+        adminText(context, 'إلغاء ميزة إزالة الإعلانات', 'Revoke ad-free entitlement'),
+        adminText(context, 'سيتم تسجيل حدث إلغاء في سجل الاشتراكات وإيقاف الاستحقاق.', 'A revocation event will be recorded in the subscription ledger and the entitlement will be stopped.'),
+      );
+      if (!ok) return;
+      await _run(
+        () => widget.controller.updateUserEntitlement(_id, action: 'revoke'),
+        adminText(context, 'تم إلغاء الاستحقاق.', 'The entitlement was revoked.'),
+      );
+      return;
+    }
+
+    final daysController = TextEditingController(text: '30');
+    final raw = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(adminText(dialogContext, 'منح إزالة الإعلانات', 'Grant ad-free access')),
+        content: TextField(
+          controller: daysController,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: adminText(dialogContext, 'المدة بالأيام (1–3650)', 'Duration in days (1–3650)')),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(adminText(dialogContext, 'إلغاء', 'Cancel'))),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(daysController.text.trim()),
+            style: FilledButton.styleFrom(backgroundColor: _accent),
+            child: Text(adminText(dialogContext, 'منح الاستحقاق', 'Grant access')),
+          ),
+        ],
+      ),
+    );
+    daysController.dispose();
+    final days = int.tryParse(raw ?? '');
+    if (days == null || days < 1 || days > 3650 || !mounted) return;
+    await _run(
+      () => widget.controller.updateUserEntitlement(_id, action: 'grant', days: days),
+      adminText(context, 'تم منح إزالة الإعلانات وتسجيل الحدث.', 'Ad-free access was granted and recorded.'),
+    );
+  }
+
+  Future<void> _delete() async {
+    final emailController = TextEditingController();
+    final wallet = widget.item['wallet'];
+    final balance = wallet is Map ? int.tryParse(wallet['balance_cents']?.toString() ?? '0') ?? 0 : 0;
+    bool acknowledge = false;
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(adminText(dialogContext, 'حذف حساب المستخدم نهائيًا', 'Permanently delete user account')),
+          content: SizedBox(
+            width: 440,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(adminText(dialogContext, 'هذا الإجراء غير قابل للتراجع. اكتب البريد الإلكتروني الكامل لتأكيد الهوية.', 'This action cannot be undone. Type the exact account email to confirm the identity.')),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  textDirection: TextDirection.ltr,
+                  decoration: InputDecoration(labelText: _email),
+                ),
+                if (balance > 0) ...[
+                  const SizedBox(height: 12),
+                  Text(adminText(dialogContext, 'تنبيه: رصيد المحفظة الحالي ' + (balance / 100).toStringAsFixed(2) + ' ' + (wallet['currency']?.toString() ?? 'USD') + ' وسيُفقد مع حذف الحساب.', 'Warning: the current wallet balance is ' + (balance / 100).toStringAsFixed(2) + ' ' + (wallet['currency']?.toString() ?? 'USD') + ' and will be lost when the account is deleted.')),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: acknowledge,
+                    onChanged: (value) => setDialogState(() => acknowledge = value ?? false),
+                    title: Text(adminText(dialogContext, 'أقرّ بفقدان رصيد المحفظة', 'I acknowledge the wallet credit loss')),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(adminText(dialogContext, 'إلغاء', 'Cancel'))),
+            FilledButton(
+              onPressed: emailController.text.trim().toLowerCase() != _email.toLowerCase() || (balance > 0 && !acknowledge)
+                  ? null
+                  : () => Navigator.of(dialogContext).pop({
+                        'email': emailController.text.trim(),
+                        'acknowledge': acknowledge,
+                      }),
+              style: FilledButton.styleFrom(backgroundColor: _accent),
+              child: Text(adminText(dialogContext, 'حذف نهائي', 'Delete permanently')),
+            ),
+          ],
+        ),
+      ),
+    );
+    emailController.dispose();
+    if (result == null || !mounted) return;
+    await _run(
+      () => widget.controller.deleteUser(
+        _id,
+        email: result['email'].toString(),
+        acknowledgeWalletCredit: result['acknowledge'] == true,
+      ),
+      adminText(context, 'تم حذف حساب المستخدم.', 'The user account was deleted.'),
+      closeSheet: true,
+    );
+  }
+
+  Widget _actionButton(String title, IconData icon, VoidCallback action) =>
+      OutlinedButton.icon(
+        onPressed: _busy ? null : action,
+        icon: Icon(icon, size: 18),
+        label: Text(title),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final permissions = widget.controller;
+    if (_isAdmin) {
+      return const _Notice(
+        text: 'Administrator and owner accounts are protected from user lifecycle actions. Manage their access in the Administrators section.',
+      );
+    }
+    final suspended = widget.item['account_status']?.toString() == 'suspended';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Divider(height: 28),
+        Text(
+          adminText(context, 'إجراءات إدارة الحساب', 'Account management actions'),
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 10),
+        if (permissions.can('users.suspend') && !suspended)
+          _actionButton(adminText(context, 'تعليق الحساب', 'Suspend account'), Icons.pause_circle_outline, _suspend),
+        if (permissions.can('users.restore') && suspended)
+          _actionButton(adminText(context, 'استعادة الحساب', 'Restore account'), Icons.play_circle_outline, _restore),
+        if (permissions.can('users.sessions.revoke'))
+          _actionButton(adminText(context, 'إلغاء الجلسات', 'Revoke sessions'), Icons.phonelink_erase, _revokeSessions),
+        if (permissions.can('users.subscription.manage'))
+          _actionButton(
+            _hasActiveAdFree
+                ? adminText(context, 'إلغاء إزالة الإعلانات', 'Revoke ad-free')
+                : adminText(context, 'منح إزالة الإعلانات', 'Grant ad-free'),
+            Icons.card_membership_outlined,
+            _manageEntitlement,
+          ),
+        if (permissions.can('users.warn'))
+          _actionButton(adminText(context, 'إرسال تحذير', 'Send warning'), Icons.warning_amber_outlined, _warn),
+        if (permissions.can('users.delete'))
+          _actionButton(adminText(context, 'حذف الحساب', 'Delete account'), Icons.delete_forever_outlined, _delete),
+        if (_busy) const LinearProgressIndicator(color: _accent),
+      ],
+    );
+  }
+}
+
 class _EmptyState extends StatelessWidget {
   const _EmptyState({
     required this.icon,
