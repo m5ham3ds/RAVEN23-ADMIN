@@ -2784,6 +2784,14 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     Map<dynamic, dynamic> item,
   ) async {
     final membershipId = item['id']?.toString() ?? '';
+    final controller = context.read<AdminAppController>();
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final successMessage = adminText(
+      context,
+      'تم تحديث الصلاحيات.',
+      'Permissions updated.',
+    );
     final raw = item['permissions'];
     final selected = raw is List ? raw.whereType<String>().toSet() : <String>{};
     selected.retainAll(_grantablePermissions.toSet());
@@ -2830,22 +2838,18 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         ),
       ),
     );
-    if (result == null || membershipId.isEmpty || !context.mounted) return;
-    final controller = context.read<AdminAppController>();
-    final messenger = ScaffoldMessenger.of(context);
+    if (result == null || membershipId.isEmpty || !navigator.mounted) return;
     try {
       await controller.updateAdministratorPermissions(
         membershipId: membershipId,
         permissions: result.toList(),
       );
-      if (!context.mounted) return;
+      if (!mounted || !messenger.mounted) return;
       await _refresh();
-      if (!context.mounted) return;
-      messenger.showSnackBar(SnackBar(
-        content: Text(adminText(context, 'تم تحديث الصلاحيات.', 'Permissions updated.')),
-      ));
+      if (!mounted || !messenger.mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(successMessage)));
     } catch (error) {
-      if (context.mounted && messenger.mounted) {
+      if (messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     }
