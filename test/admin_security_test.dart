@@ -19,6 +19,7 @@ class _JsonResponseAdapter implements HttpClientAdapter {
   _JsonResponseAdapter(this.body);
 
   final String body;
+  RequestOptions? lastRequest;
 
   @override
   Future<ResponseBody> fetch(
@@ -26,6 +27,7 @@ class _JsonResponseAdapter implements HttpClientAdapter {
     Stream<List<int>>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    lastRequest = options;
     return ResponseBody.fromString(
       body,
       200,
@@ -143,6 +145,63 @@ void main() {
         () => AdminApiClient.validateAdminPath('https://evil.test/admin'),
         throwsArgumentError,
       );
+    });
+
+    test('sends administrator permission edits through the protected PATCH route', () async {
+      final store = _MemoryAdminTokenStore()..token = 'admin-session-token';
+      final adapter = _JsonResponseAdapter('{"success":true}');
+      final dio = Dio(
+        BaseOptions(
+          baseUrl: 'https://raven23-backend.onrender.com/api/v1/',
+        ),
+      )..httpClientAdapter = adapter;
+      final client = AdminApiClient(
+        baseUri: AdminEnvironment.parseApiRoot(
+          AdminEnvironment.defaultApiRoot,
+        )!,
+        tokenStore: store,
+        dio: dio,
+      );
+
+      await client.patchAdmin(
+        'admin/administrators/7/permissions',
+        data: {
+          'permissions': ['dashboard.read', 'users.read'],
+        },
+      );
+
+      expect(adapter.lastRequest?.method, 'PATCH');
+      expect(
+        adapter.lastRequest?.uri.path,
+        '/api/v1/admin/administrators/7/permissions',
+      );
+      expect(
+        adapter.lastRequest?.headers['Authorization'],
+        'Bearer admin-session-token',
+      );
+    });
+
+    test('PATCH still rejects paths outside the admin API namespace', () async {
+      final store = _MemoryAdminTokenStore();
+      final adapter = _JsonResponseAdapter('{"success":true}');
+      final dio = Dio(
+        BaseOptions(
+          baseUrl: 'https://raven23-backend.onrender.com/api/v1/',
+        ),
+      )..httpClientAdapter = adapter;
+      final client = AdminApiClient(
+        baseUri: AdminEnvironment.parseApiRoot(
+          AdminEnvironment.defaultApiRoot,
+        )!,
+        tokenStore: store,
+        dio: dio,
+      );
+
+      await expectLater(
+        client.patchAdmin('users/1/permissions', data: {'permissions': []}),
+        throwsArgumentError,
+      );
+      expect(adapter.lastRequest, isNull);
     });
 
     test('limits administrator permissions to server-returned grants', () {
