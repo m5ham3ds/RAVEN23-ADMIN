@@ -4069,6 +4069,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
   }
 
   Future<bool> _confirm(String title, String message) async {
+    final navigator = Navigator.of(context);
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -4087,7 +4088,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
         ],
       ),
     );
-    return result == true && context.mounted;
+    return result == true && navigator.mounted;
   }
 
   Future<void> _run(
@@ -4097,16 +4098,17 @@ class _UserActionPanelState extends State<_UserActionPanel> {
   }) async {
     if (_busy) return;
     final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
     setState(() => _busy = true);
     try {
       await action();
-      if (!context.mounted) return;
+      if (!mounted || !navigator.mounted || !messenger.mounted) return;
       await widget.onChanged();
-      if (!context.mounted) return;
+      if (!mounted || !navigator.mounted || !messenger.mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(success)));
-      if (closeSheet) Navigator.of(context).pop();
+      if (closeSheet) navigator.pop();
     } catch (error) {
-      if (context.mounted && messenger.mounted) {
+      if (messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
       }
     } finally {
@@ -4116,6 +4118,11 @@ class _UserActionPanelState extends State<_UserActionPanel> {
 
   Future<void> _suspend() async {
     final reason = TextEditingController();
+    final successMessage = adminText(
+      context,
+      'تم تعليق الحساب وإلغاء جلساته.',
+      'The account was suspended and its sessions revoked.',
+    );
     final value = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -4138,36 +4145,52 @@ class _UserActionPanelState extends State<_UserActionPanel> {
       ),
     );
     reason.dispose();
-    if (value == null || !context.mounted) return;
+    if (value == null || !mounted) return;
     await _run(
       () => widget.controller.suspendUser(_id, reason: value),
-      adminText(context, 'تم تعليق الحساب وإلغاء جلساته.', 'The account was suspended and its sessions revoked.'),
+      successMessage,
       closeSheet: true,
     );
   }
 
   Future<void> _restore() async {
-    final ok = await _confirm(
-      adminText(context, 'استعادة الحساب', 'Restore account'),
-      adminText(context, 'سيُعاد السماح للحساب بتسجيل الدخول واستخدام الخدمات.', 'This account will be allowed to sign in and use the platform again.'),
+    final title = adminText(context, 'استعادة الحساب', 'Restore account');
+    final message = adminText(
+      context,
+      'سيُعاد السماح للحساب بتسجيل الدخول واستخدام الخدمات.',
+      'This account will be allowed to sign in and use the platform again.',
     );
-    if (!ok || !context.mounted) return;
+    final successMessage = adminText(
+      context,
+      'تمت استعادة الحساب.',
+      'The account was restored.',
+    );
+    final ok = await _confirm(title, message);
+    if (!ok || !mounted) return;
     await _run(
       () => widget.controller.restoreUser(_id),
-      adminText(context, 'تمت استعادة الحساب.', 'The account was restored.'),
+      successMessage,
       closeSheet: true,
     );
   }
 
   Future<void> _revokeSessions() async {
-    final ok = await _confirm(
-      adminText(context, 'إلغاء جلسات المستخدم', 'Revoke user sessions'),
-      adminText(context, 'سيتم إبطال جميع جلسات RAVEN23 النشطة لهذا المستخدم.', 'All active RAVEN23 user sessions will be invalidated.'),
+    final title = adminText(context, 'إلغاء جلسات المستخدم', 'Revoke user sessions');
+    final message = adminText(
+      context,
+      'سيتم إبطال جميع جلسات RAVEN23 النشطة لهذا المستخدم.',
+      'All active RAVEN23 user sessions will be invalidated.',
     );
-    if (!ok) return;
+    final successMessage = adminText(
+      context,
+      'تم إلغاء جلسات المستخدم.',
+      'User sessions were revoked.',
+    );
+    final ok = await _confirm(title, message);
+    if (!ok || !mounted) return;
     await _run(
       () => widget.controller.revokeUserSessions(_id),
-      adminText(context, 'تم إلغاء جلسات المستخدم.', 'User sessions were revoked.'),
+      successMessage,
       closeSheet: true,
     );
   }
@@ -4175,6 +4198,11 @@ class _UserActionPanelState extends State<_UserActionPanel> {
   Future<void> _warn() async {
     final title = TextEditingController();
     final body = TextEditingController();
+    final successMessage = adminText(
+      context,
+      'تم إرسال التحذير إلى صندوق المستخدم.',
+      'The warning was added to the user inbox.',
+    );
     final result = await showDialog<Map<String, String>>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -4224,29 +4252,46 @@ class _UserActionPanelState extends State<_UserActionPanel> {
     );
     title.dispose();
     body.dispose();
-    if (result == null || !context.mounted) return;
+    if (result == null || !mounted) return;
     await _run(
       () => widget.controller.warnUser(_id, title: result['title']!, body: result['body']!),
-      adminText(context, 'تم إرسال التحذير إلى صندوق المستخدم.', 'The warning was added to the user inbox.'),
+      successMessage,
       closeSheet: true,
     );
   }
 
   Future<void> _manageEntitlement() async {
     if (_hasActiveAdFree) {
-      final ok = await _confirm(
-        adminText(context, 'إلغاء ميزة إزالة الإعلانات', 'Revoke ad-free entitlement'),
-        adminText(context, 'سيتم تسجيل حدث إلغاء في سجل الاشتراكات وإيقاف الاستحقاق.', 'A revocation event will be recorded in the subscription ledger and the entitlement will be stopped.'),
+      final title = adminText(
+        context,
+        'إلغاء ميزة إزالة الإعلانات',
+        'Revoke ad-free entitlement',
       );
-      if (!ok) return;
+      final message = adminText(
+        context,
+        'سيتم تسجيل حدث إلغاء في سجل الاشتراكات وإيقاف الاستحقاق.',
+        'A revocation event will be recorded in the subscription ledger and the entitlement will be stopped.',
+      );
+      final successMessage = adminText(
+        context,
+        'تم إلغاء الاستحقاق.',
+        'The entitlement was revoked.',
+      );
+      final ok = await _confirm(title, message);
+      if (!ok || !mounted) return;
       await _run(
         () => widget.controller.updateUserEntitlement(_id, action: 'revoke'),
-        adminText(context, 'تم إلغاء الاستحقاق.', 'The entitlement was revoked.'),
+        successMessage,
         closeSheet: true,
       );
       return;
     }
 
+    final successMessage = adminText(
+      context,
+      'تم منح إزالة الإعلانات وتسجيل الحدث.',
+      'Ad-free access was granted and recorded.',
+    );
     final daysController = TextEditingController(text: '30');
     final raw = await showDialog<String>(
       context: context,
@@ -4269,16 +4314,21 @@ class _UserActionPanelState extends State<_UserActionPanel> {
     );
     daysController.dispose();
     final days = int.tryParse(raw ?? '');
-    if (days == null || days < 1 || days > 3650 || !context.mounted) return;
+    if (days == null || days < 1 || days > 3650 || !mounted) return;
     await _run(
       () => widget.controller.updateUserEntitlement(_id, action: 'grant', days: days),
-      adminText(context, 'تم منح إزالة الإعلانات وتسجيل الحدث.', 'Ad-free access was granted and recorded.'),
+      successMessage,
       closeSheet: true,
     );
   }
 
   Future<void> _delete() async {
     final emailController = TextEditingController();
+    final successMessage = adminText(
+      context,
+      'تم حذف حساب المستخدم.',
+      'The user account was deleted.',
+    );
     final wallet = widget.item['wallet'];
     final balance = wallet is Map
         ? int.tryParse(wallet['balance_cents']?.toString() ?? '0') ?? 0
@@ -4343,14 +4393,14 @@ class _UserActionPanelState extends State<_UserActionPanel> {
       ),
     );
     emailController.dispose();
-    if (result == null || !context.mounted) return;
+    if (result == null || !mounted) return;
     await _run(
       () => widget.controller.deleteUser(
         _id,
         email: result['email'].toString(),
         acknowledgeWalletCredit: result['acknowledge'] == true,
       ),
-      adminText(context, 'تم حذف حساب المستخدم.', 'The user account was deleted.'),
+      successMessage,
       closeSheet: true,
     );
   }
