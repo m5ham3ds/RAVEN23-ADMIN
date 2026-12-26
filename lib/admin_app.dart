@@ -128,6 +128,9 @@ class AdminApiClient {
 
   Future<dynamic> deleteAdmin(String path) => _request('DELETE', path);
 
+  Future<dynamic> patchAdmin(String path, {Object? data}) =>
+      _request('PATCH', path, data: data);
+
   Future<dynamic> _request(String method, String path,
       {Object? data, Map<String, dynamic>? queryParameters}) async {
     final safePath = validateAdminPath(path);
@@ -554,6 +557,35 @@ class AdminAppController extends ChangeNotifier {
       throw const AdminApiException('The administrator API is not configured.');
     }
     await client.deleteAdmin('admin/administrators/$membershipId');
+  }
+
+  Future<void> updateAdministratorPermissions({
+    required String membershipId,
+    required List<String> permissions,
+  }) async {
+    if (!can('admins.update_permissions')) {
+      throw const AdminApiException('Administrator permission-edit access is required.');
+    }
+    const allowed = <String>{
+      'dashboard.read', 'users.read', 'users.suspend', 'users.restore',
+      'users.sessions.revoke', 'notifications.read', 'notifications.publish',
+      'releases.read', 'releases.publish', 'releases.block', 'releases.restore',
+      'config.read', 'config.write', 'system.maintenance', 'admins.read',
+      'admins.invite', 'admins.update_permissions', 'admins.revoke', 'audit.read',
+    };
+    final selected = permissions.toSet();
+    if (membershipId.trim().isEmpty || selected.isEmpty ||
+        !allowed.containsAll(selected)) {
+      throw const AdminApiException('Invalid administrator permission selection.');
+    }
+    final client = apiClient;
+    if (client == null) {
+      throw const AdminApiException('The administrator API is not configured.');
+    }
+    await client.patchAdmin(
+      'admin/administrators/$membershipId/permissions',
+      data: {'permissions': selected.toList()},
+    );
   }
 
   Future<void> createRelease({
@@ -1172,13 +1204,21 @@ class _AdminShellState extends State<_AdminShell> {
       permission: 'audit.read',
       icon: Icons.history,
     ),
+    _AdminDestination(
+      titleAr: 'الإعدادات',
+      titleEn: 'Settings',
+      endpoint: 'local/settings',
+      permission: 'local.settings',
+      icon: Icons.settings_outlined,
+    ),
   ];
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AdminAppController>();
     final visible = _destinations
-        .where((item) => state.can(item.permission))
+        .where((item) =>
+            item.endpoint == 'local/settings' || state.can(item.permission))
         .toList();
 
     if (visible.isEmpty) {
@@ -1200,18 +1240,16 @@ class _AdminShellState extends State<_AdminShell> {
         _selectedIndex >= visible.length ? visible.length - 1 : _selectedIndex;
     final selected = visible[index];
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    final primary = visible.where((item) => const {
+          'admin/overview', 'admin/users', 'admin/notifications',
+        }.contains(item.endpoint)).toList();
+    final moreSelected =
+        !primary.any((item) => item.endpoint == selected.endpoint);
+    final mobileIndex =
+        moreSelected ? primary.length : primary.indexWhere((item) => item.endpoint == selected.endpoint);
 
     return Scaffold(
       appBar: AppBar(
-        leading: wide
-            ? null
-            : Builder(
-                builder: (context) => IconButton(
-                  tooltip: adminText(context, 'القائمة', 'Menu'),
-                  onPressed: () => Scaffold.of(context).openDrawer(),
-                  icon: const Icon(Icons.menu),
-                ),
-              ),
         title: Row(
           children: [
             Container(
@@ -1240,65 +1278,19 @@ class _AdminShellState extends State<_AdminShell> {
         ),
         actions: [
           IconButton(
-            tooltip: adminText(context, 'تغيير اللغة', 'Change language'),
-            onPressed: state.toggleLocale,
-            icon: const Icon(Icons.language),
+            tooltip: adminText(context, 'الإعدادات', 'Settings'),
+            onPressed: () {
+              final settingsIndex =
+                  visible.indexWhere((item) => item.endpoint == 'local/settings');
+              if (settingsIndex >= 0) {
+                setState(() => _selectedIndex = settingsIndex);
+              }
+            },
+            icon: const Icon(Icons.settings_outlined),
           ),
-          IconButton(
-            tooltip: adminText(context, 'تسجيل الخروج', 'Sign out'),
-            onPressed: state.isBusy ? null : () => state.logout(),
-            icon: const Icon(Icons.logout),
-          ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
         ],
       ),
-      drawer: wide
-          ? null
-          : Drawer(
-              backgroundColor: _page,
-              child: SafeArea(
-                child: Column(
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Text(
-                          'ADMINISTRATION',
-                          style: TextStyle(
-                            color: _accent,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.8,
-                          ),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          for (var i = 0; i < visible.length; i++)
-                            ListTile(
-                              selected: i == index,
-                              leading: Icon(visible[i].icon),
-                              title: Text(_label(context, visible[i])),
-                              onTap: () {
-                                setState(() => _selectedIndex = i);
-                                Navigator.of(context).pop();
-                              },
-                            ),
-                        ],
-                      ),
-                    ),
-                    const Divider(),
-                    ListTile(
-                      leading: const Icon(Icons.verified_user_outlined),
-                      title: Text(state.session?.displayName ?? 'Admin'),
-                      subtitle: Text(state.session?.email ?? ''),
-                    ),
-                  ],
-                ),
-              ),
-            ),
       body: Row(
         children: [
           if (wide)
@@ -1318,21 +1310,224 @@ class _AdminShellState extends State<_AdminShell> {
               ],
             ),
           Expanded(
-            child: _AdminResourcePage(
-              key: ValueKey(selected.endpoint),
-              title: _label(context, selected),
-              endpoint: selected.endpoint,
-              permission: selected.permission,
-              isOverview: selected.endpoint == 'admin/overview',
-            ),
+            child: selected.endpoint == 'local/settings'
+                ? const _AdminSettingsPage()
+                : _AdminResourcePage(
+                    key: ValueKey(selected.endpoint),
+                    title: _label(context, selected),
+                    endpoint: selected.endpoint,
+                    permission: selected.permission,
+                    isOverview: selected.endpoint == 'admin/overview',
+                  ),
           ),
         ],
+      ),
+      bottomNavigationBar: wide || primary.isEmpty
+          ? null
+          : NavigationBar(
+              selectedIndex: mobileIndex.clamp(0, primary.length),
+              onDestinationSelected: (value) {
+                if (value == primary.length) {
+                  _showMoreNavigation(context, visible);
+                } else {
+                  final destinationIndex = visible.indexOf(primary[value]);
+                  if (destinationIndex >= 0) {
+                    setState(() => _selectedIndex = destinationIndex);
+                  }
+                }
+              },
+              destinations: [
+                for (final item in primary)
+                  NavigationDestination(
+                    icon: Icon(item.icon),
+                    selectedIcon: Icon(item.icon, color: _accent),
+                    label: _label(context, item),
+                  ),
+                NavigationDestination(
+                  icon: const Icon(Icons.grid_view_rounded),
+                  selectedIcon: const Icon(Icons.grid_view_rounded, color: _accent),
+                  label: adminText(context, 'المزيد', 'More'),
+                ),
+              ],
+            ),
+    );
+  }
+
+  void _showMoreNavigation(
+    BuildContext context,
+    List<_AdminDestination> visible,
+  ) {
+    final extras = visible.where((item) => !const {
+      'admin/overview', 'admin/users', 'admin/notifications',
+    }.contains(item.endpoint)).toList();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _surface,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final item in extras)
+                ListTile(
+                  leading: Icon(item.icon, color: _accent),
+                  title: Text(_label(sheetContext, item)),
+                  onTap: () {
+                    final destinationIndex = visible.indexOf(item);
+                    if (destinationIndex >= 0) {
+                      setState(() => _selectedIndex = destinationIndex);
+                    }
+                    Navigator.of(sheetContext).pop();
+                  },
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
   String _label(BuildContext context, _AdminDestination item) =>
       adminText(context, item.titleAr, item.titleEn);
+}
+
+
+class _AdminSettingsPage extends StatelessWidget {
+  const _AdminSettingsPage();
+
+  Future<void> _confirmLogout(BuildContext context, AdminAppController state) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.logout, color: _accent),
+        title: Text(adminText(dialogContext, 'تسجيل الخروج من لوحة الإدارة؟', 'Sign out of ADMIN?')),
+        content: Text(adminText(
+          dialogContext,
+          'سيتم إنهاء جلسة الإدارة الحالية وإزالة رمز الجلسة المحفوظ من هذا الجهاز. لن يتأثر حساب RAVEN23 الأساسي.',
+          'This ends the administrator session and removes its saved token from this device. Your main RAVEN23 account is not affected.',
+        )),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(adminText(dialogContext, 'البقاء', 'Stay signed in')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: _accent),
+            child: Text(adminText(dialogContext, 'تسجيل الخروج', 'Sign out')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) await state.logout();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AdminAppController>();
+    final session = state.session;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final margin = constraints.maxWidth >= 700 ? 28.0 : 16.0;
+        return ListView(
+          padding: EdgeInsets.fromLTRB(margin, 22, margin, 36),
+          children: [
+            Text(adminText(context, 'الإعدادات', 'Settings'),
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            Text(adminText(context, 'إدارة تفضيلات التطبيق والجلسة الإدارية.', 'Manage app preferences and your administrator session.'),
+                style: const TextStyle(color: _muted)),
+            const SizedBox(height: 20),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    const CircleAvatar(radius: 25, backgroundColor: _raised,
+                        child: Icon(Icons.admin_panel_settings_outlined, color: _accent)),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(session?.displayName ?? 'Administrator',
+                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                          const SizedBox(height: 4),
+                          Text(session?.email ?? '', style: const TextStyle(color: _muted)),
+                          const SizedBox(height: 4),
+                          Text(session?.role.toUpperCase() ?? '',
+                              style: const TextStyle(color: _accent, fontWeight: FontWeight.w800, fontSize: 11)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.language, color: _accent),
+                    title: Text(adminText(context, 'لغة التطبيق', 'App language')),
+                    subtitle: Text(state.locale.languageCode == 'ar' ? 'العربية' : 'English'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: state.isBusy ? null : state.toggleLocale,
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.verified_user_outlined, color: _accent),
+                    title: Text(adminText(context, 'نوع الجلسة', 'Session type')),
+                    subtitle: Text(adminText(context,
+                      'جلسة إدارة مستقلة عن جلسة تطبيق RAVEN23 الأساسية.',
+                      'An administrator session separate from the main RAVEN23 app session.',
+                    )),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(adminText(context, 'حول RAVEN23 ADMIN', 'About RAVEN23 ADMIN'),
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 8),
+                    const Text('RAVEN23 ADMIN',
+                        style: TextStyle(color: _accent, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text(adminText(context,
+                      'واجهة إدارة خاصة. لا يوجد تسجيل عام، وكل العمليات الحساسة يعاد التحقق من صلاحياتها في الخادم.',
+                      'Private administration client. Public registration is disabled and sensitive actions are authorized by the server.',
+                    ), style: const TextStyle(color: _muted, height: 1.45)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.logout, color: Color(0xFFFF7777)),
+                title: Text(adminText(context, 'تسجيل الخروج', 'Sign out')),
+                subtitle: Text(adminText(context,
+                  'سيظهر تأكيد قبل إنهاء جلسة الإدارة.',
+                  'A confirmation is required before ending the admin session.',
+                )),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: state.isBusy ? null : () => _confirmLogout(context, state),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 class _AdminResourcePage extends StatefulWidget {
@@ -1654,10 +1849,15 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     AdminAppController state,
   ) async {
     final buildNumber = int.tryParse(_releaseBuild.text.trim());
+    final downloadUri = Uri.tryParse(_releaseUrl.text.trim());
+    final secureDownloadUrl = downloadUri != null &&
+        downloadUri.scheme == 'https' &&
+        downloadUri.host.isNotEmpty &&
+        downloadUri.userInfo.isEmpty;
     if (_releaseVersion.text.trim().isEmpty ||
         buildNumber == null ||
         buildNumber < 1 ||
-        _releaseUrl.text.trim().isEmpty) {
+        !secureDownloadUrl) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -1754,17 +1954,222 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                     'last_error_type',
                   ]);
 
-    return Card(
-      child: ListTile(
-        leading: const CircleAvatar(
-          backgroundColor: _raised,
-          child: Icon(Icons.circle, size: 10, color: _accent),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          leading: const CircleAvatar(
+            backgroundColor: _raised,
+            child: Icon(Icons.circle, size: 10, color: _accent),
+          ),
+          title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
+          subtitle: Text(subtitle, maxLines: 3, overflow: TextOverflow.ellipsis),
+          trailing: trailing,
+          onTap: () => _showRecordDetails(context, item),
         ),
-        title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
-        subtitle: Text(subtitle, maxLines: 3, overflow: TextOverflow.ellipsis),
-        trailing: trailing,
       ),
     );
+  }
+
+  void _showRecordDetails(BuildContext context, Map<dynamic, dynamic> item) {
+    final details = <MapEntry<String, String>>[];
+    void add(String key, String label) {
+      final value = item[key];
+      if (value != null && value.toString().trim().isNotEmpty) {
+        details.add(MapEntry(label, value.toString()));
+      }
+    }
+    if (widget.endpoint == 'admin/users') {
+      add('id', 'ID');
+      add('name', adminText(context, 'الاسم', 'Name'));
+      add('email', 'Email');
+      add('username', 'Username');
+      add('status', adminText(context, 'الحالة', 'Status'));
+      add('provider', adminText(context, 'طريقة الدخول', 'Sign-in provider'));
+      add('joined_at', adminText(context, 'تاريخ الانضمام', 'Joined'));
+      add('last_seen_at', adminText(context, 'آخر ظهور', 'Last seen'));
+      add('devices_count', adminText(context, 'الأجهزة المسجلة', 'Registered devices'));
+      add('push_subscriptions_count', adminText(context, 'اشتراكات الإشعارات', 'Push subscriptions'));
+    } else if (widget.endpoint == 'admin/notifications') {
+      add('id', 'ID');
+      add('notification_type', adminText(context, 'نوع الإشعار', 'Notification type'));
+      add('status', adminText(context, 'الحالة', 'Status'));
+      add('user_name', adminText(context, 'المستخدم', 'User'));
+      add('user_email', 'Email');
+      add('attempts', adminText(context, 'عدد المحاولات', 'Attempts'));
+      add('available_at', adminText(context, 'متاح منذ', 'Available at'));
+      add('last_dispatched_at', adminText(context, 'آخر محاولة إرسال', 'Last dispatched'));
+      add('sent_at', adminText(context, 'تاريخ الإرسال', 'Sent at'));
+      add('last_error_type', adminText(context, 'نوع الخطأ', 'Error type'));
+      add('created_at', adminText(context, 'تاريخ الإنشاء', 'Created'));
+    } else if (widget.endpoint == 'admin/audit-logs') {
+      add('id', 'ID');
+      add('event', adminText(context, 'العملية', 'Event'));
+      add('actor', adminText(context, 'المنفّذ', 'Actor'));
+      add('subject', adminText(context, 'المتأثر', 'Subject'));
+      add('created_at', adminText(context, 'التاريخ', 'Date'));
+      final metadata = item['metadata'];
+      if (metadata is Map && metadata.isNotEmpty) {
+        details.add(MapEntry(
+          adminText(context, 'بيانات إضافية', 'Metadata'),
+          metadata.entries.map((e) => '${e.key}: ${e.value}').join('\n'),
+        ));
+      }
+    } else if (widget.endpoint == 'admin/releases') {
+      add('id', 'ID');
+      add('platform', 'Platform');
+      add('channel', 'Channel');
+      add('version', 'Version');
+      add('build_number', adminText(context, 'رقم البناء', 'Build number'));
+      add('minimum_supported_build', adminText(context, 'أقل إصدار مدعوم', 'Minimum supported build'));
+      add('status', adminText(context, 'الحالة', 'Status'));
+      add('force_update', adminText(context, 'تحديث إجباري', 'Force update'));
+      add('download_url', adminText(context, 'رابط التنزيل', 'Download URL'));
+      add('release_notes', adminText(context, 'ملاحظات الإصدار', 'Release notes'));
+      add('published_at', adminText(context, 'تاريخ النشر', 'Published at'));
+    } else if (widget.endpoint == 'admin/administrators') {
+      add('id', 'ID');
+      add('display_name', adminText(context, 'الاسم', 'Name'));
+      add('name', adminText(context, 'الاسم', 'Name'));
+      add('email', 'Email');
+      add('role', adminText(context, 'الدور', 'Role'));
+      add('status', adminText(context, 'الحالة', 'Status'));
+      final permissions = item['permissions'];
+      if (permissions is List) {
+        details.add(MapEntry(adminText(context, 'الصلاحيات', 'Permissions'), permissions.join(', ')));
+      }
+    } else {
+      for (final entry in item.entries) {
+        final value = entry.value;
+        if (value != null && value is! Map && value is! List) {
+          details.add(MapEntry(entry.key.toString(), value.toString()));
+        }
+      }
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _surface,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.78),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            children: [
+              Text(
+                _firstField(item, const ['name', 'title', 'event', 'notification_type', 'version', 'email', 'id']),
+                style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 14),
+              for (final detail in details)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(detail.key, style: const TextStyle(color: _muted, fontSize: 12)),
+                      const SizedBox(height: 4),
+                      SelectableText(detail.value, style: const TextStyle(height: 1.45)),
+                    ],
+                  ),
+                ),
+              if (widget.endpoint == 'admin/notifications')
+                const _Notice(text: 'Push delivery and campaign publishing remain unavailable while the provider and announcement publication model are unapproved.'),
+              if (widget.endpoint == 'admin/users')
+                const _Notice(text: 'Account suspension, subscription changes and permanent deletion are not active controls until the matching server-side lifecycle and authorization endpoints exist.'),
+              if (widget.endpoint == 'admin/administrators' &&
+                  context.read<AdminAppController>().can('admins.update_permissions') &&
+                  item['role']?.toString() != 'owner' &&
+                  item['id']?.toString() != context.read<AdminAppController>().session?.id)
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.of(sheetContext).pop();
+                    _editAdministratorPermissions(context, item);
+                  },
+                  icon: const Icon(Icons.tune),
+                  label: Text(adminText(sheetContext, 'تعديل الصلاحيات', 'Edit permissions')),
+                  style: FilledButton.styleFrom(backgroundColor: _accent),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editAdministratorPermissions(
+    BuildContext context,
+    Map<dynamic, dynamic> item,
+  ) async {
+    final membershipId = item['id']?.toString() ?? '';
+    final raw = item['permissions'];
+    final selected = raw is List ? raw.whereType<String>().toSet() : <String>{};
+    selected.retainAll(_grantablePermissions.toSet());
+    final result = await showDialog<Set<String>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(adminText(dialogContext, 'تعديل صلاحيات المشرف', 'Edit administrator permissions')),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final permission in _grantablePermissions)
+                    CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: selected.contains(permission),
+                      title: Text(permission, style: const TextStyle(fontSize: 13)),
+                      onChanged: (checked) => setDialogState(() {
+                        if (checked == true) {
+                          selected.add(permission);
+                        } else {
+                          selected.remove(permission);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(adminText(dialogContext, 'إلغاء', 'Cancel')),
+            ),
+            FilledButton(
+              onPressed: selected.isEmpty ? null : () => Navigator.of(dialogContext).pop(selected),
+              style: FilledButton.styleFrom(backgroundColor: _accent),
+              child: Text(adminText(dialogContext, 'حفظ', 'Save')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result == null || membershipId.isEmpty || !context.mounted) return;
+    final controller = context.read<AdminAppController>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await controller.updateAdministratorPermissions(
+        membershipId: membershipId,
+        permissions: result.toList(),
+      );
+      if (!mounted) return;
+      await _refresh();
+      if (messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(adminText(context, 'تم تحديث الصلاحيات.', 'Permissions updated.'))));
+      }
+    } catch (error) {
+      if (messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    }
   }
 
   Widget? _releaseActionButton(
@@ -1804,6 +2209,34 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     String id,
     String action,
   ) async {
+    final verb = switch (action) {
+      'publish' => adminText(context, 'نشر', 'publish'),
+      'block' => adminText(context, 'حظر', 'block'),
+      _ => adminText(context, 'استعادة', 'restore'),
+    };
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(adminText(dialogContext, 'تأكيد الإجراء', 'Confirm release action')),
+        content: Text(adminText(
+          dialogContext,
+          'هل تريد بالتأكيد ${verb} هذا الإصدار؟ سيتم تسجيل الإجراء في سجل العمليات.',
+          'Are you sure you want to ${verb} this release? The action will be recorded in the audit log.',
+        )),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(adminText(dialogContext, 'إلغاء', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: _accent),
+            child: Text(adminText(dialogContext, 'تأكيد', 'Confirm')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final successMessage = switch (action) {
       'publish' => adminText(context, 'تم نشر الإصدار.', 'Release published.'),
@@ -2013,12 +2446,16 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     if (data is Map && data['items'] is List) data = data['items'];
     if (data is Map && data['records'] is List) data = data['records'];
 
+    if (widget.isOverview && metrics != null) {
+      return _overviewDashboard(metrics, metricCards);
+    }
+
     if (data is List && metricCards.isNotEmpty) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ...metricCards,
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
           for (final item in data.take(100))
             if (item is Map) _recordCard(context, item),
         ],
@@ -2072,6 +2509,90 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         'لم تُرجع الواجهة سجلات قابلة للعرض.',
         'The endpoint returned no displayable records.',
       ),
+    );
+  }
+
+  Widget _overviewDashboard(Map metrics, List<Widget> metricCards) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [_surface, _raised],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _outline),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0x22FF0000),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(Icons.shield_moon_outlined, color: _accent, size: 28),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      adminText(context, 'مركز التحكم', 'Control center'),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      adminText(context, 'ملخص تشغيلي مباشر لمنظومة RAVEN23.', 'A live operational summary of the RAVEN23 platform.'),
+                      style: const TextStyle(color: _muted, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text(
+          adminText(context, 'مؤشرات النظام', 'System metrics'),
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 12),
+        ...metricCards,
+        const SizedBox(height: 18),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  const Icon(Icons.info_outline, color: _accent),
+                  const SizedBox(width: 8),
+                  Text(adminText(context, 'نطاق لوحة المعلومات', 'Dashboard scope'),
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                ]),
+                const SizedBox(height: 8),
+                Text(
+                  adminText(
+                    context,
+                    'تعرض هذه اللوحة الأرقام التي يعيدها الخادم فقط. الإجراءات الحساسة تُنفذ من صفحاتها المخصصة وبصلاحيات مستقلة.',
+                    'This dashboard displays server-returned metrics only. Sensitive actions run in their dedicated sections and require separate permissions.',
+                  ),
+                  style: const TextStyle(color: _muted, height: 1.5),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
