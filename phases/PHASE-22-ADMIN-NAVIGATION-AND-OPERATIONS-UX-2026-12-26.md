@@ -50,3 +50,17 @@ These are confirmed repository/API gaps, not completed features:
 **Completed in the ADMIN client:** mobile navigation, Settings, confirmed sign-out, dashboard layout, spacing/tappable record details, administrator permission editing, release action confirmations and URL validation.
 
 **Still blocked or incomplete:** Google Android OAuth external registration/device verification; backend user lifecycle controls; notification campaign/announcement publishing and deletion; mutable runtime settings; live Push provider selection. These require backend work and/or an explicit owner decision before a functional UI is exposed.
+
+
+## Phase22 follow-up — restore the full navigation sidebar
+
+The bottom navigation was intended as a mobile shortcut, not a replacement for the original ADMIN navigation drawer. Commit `7e7ec6c6c2bd6c67d6b069d99c47008c5e97f2c8` restores both navigation patterns:
+
+- On phones, the app bar has an explicit menu button that opens a 304px side drawer.
+- The drawer shows the RAVEN23 ADMIN brand, the signed-in administrator's name/email/role, every permission-visible destination, selected-page highlighting and a protected-session footer.
+- The bottom navigation remains available; selecting a drawer item changes the active page and closes the drawer.
+- On wide layouts, the former narrow NavigationRail is replaced with a full 276px persistent sidebar using the same panel and active-state styling.
+- Settings remains a normal destination in the side menu. Sign-out remains in Settings and still requires confirmation.
+- The mobile More sheet no longer duplicates Releases, which already has its own bottom-navigation destination.
+
+CI run #34 is attached to this commit. Its final Flutter analysis, tests, APK packaging, ABI and signing results are recorded after the run completes.
