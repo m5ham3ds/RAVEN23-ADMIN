@@ -2559,7 +2559,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       if (wallet is Map) {
         details.add(MapEntry(
           adminText(context, 'المحفظة', 'Wallet'),
-          wallet.entries.map((entry) => entry.key.toString() + ': ' + entry.value.toString()).join('\\n'),
+          wallet.entries.map((entry) => entry.key.toString() + ': ' + entry.value.toString()).join('\n'),
         ));
       }
       final entitlements = item['entitlements'];
@@ -2568,21 +2568,31 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
           adminText(context, 'الاستحقاقات', 'Entitlements'),
           entitlements.map((entry) => entry is Map
               ? entry.entries.map((field) => field.key.toString() + ': ' + field.value.toString()).join(', ')
-              : entry.toString()).join('\\n\\n'),
+              : entry.toString()).join('\n\n'),
         ));
       }
     } else if (widget.endpoint == 'admin/notifications') {
       add('id', 'ID');
-      add('notification_type', adminText(context, 'نوع الإشعار', 'Notification type'));
-      add('status', adminText(context, 'الحالة', 'Status'));
-      add('user_name', adminText(context, 'المستخدم', 'User'));
-      add('user_email', 'Email');
-      add('attempts', adminText(context, 'عدد المحاولات', 'Attempts'));
-      add('available_at', adminText(context, 'متاح منذ', 'Available at'));
-      add('last_dispatched_at', adminText(context, 'آخر محاولة إرسال', 'Last dispatched'));
-      add('sent_at', adminText(context, 'تاريخ الإرسال', 'Sent at'));
-      add('last_error_type', adminText(context, 'نوع الخطأ', 'Error type'));
-      add('created_at', adminText(context, 'تاريخ الإنشاء', 'Created'));
+      if (item['title'] != null) {
+        add('title', adminText(context, 'عنوان الإعلان', 'Announcement title'));
+        add('body', adminText(context, 'المحتوى', 'Message'));
+        add('category', adminText(context, 'التصنيف', 'Category'));
+        add('status', adminText(context, 'الحالة', 'Status'));
+        add('target_user_name', adminText(context, 'اسم المستخدم المستهدف', 'Target user'));
+        add('target_user_email', adminText(context, 'بريد المستخدم المستهدف', 'Target user email'));
+        add('published_at', adminText(context, 'تاريخ النشر', 'Published at'));
+      } else {
+        add('notification_type', adminText(context, 'نوع الإشعار', 'Notification type'));
+        add('status', adminText(context, 'الحالة', 'Status'));
+        add('user_name', adminText(context, 'المستخدم', 'User'));
+        add('user_email', 'Email');
+        add('attempts', adminText(context, 'عدد المحاولات', 'Attempts'));
+        add('available_at', adminText(context, 'متاح منذ', 'Available at'));
+        add('last_dispatched_at', adminText(context, 'آخر محاولة إرسال', 'Last dispatched'));
+        add('sent_at', adminText(context, 'تاريخ الإرسال', 'Sent at'));
+        add('last_error_type', adminText(context, 'نوع الخطأ', 'Error type'));
+        add('created_at', adminText(context, 'تاريخ الإنشاء', 'Created'));
+      }
     } else if (widget.endpoint == 'admin/audit-logs') {
       add('id', 'ID');
       add('event', adminText(context, 'العملية', 'Event'));
@@ -3835,29 +3845,49 @@ class _UserActionPanelState extends State<_UserActionPanel> {
     final body = TextEditingController();
     final result = await showDialog<Map<String, String>>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(adminText(dialogContext, 'إرسال تحذير للمستخدم', 'Send user warning')),
-        content: SizedBox(
-          width: 420,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: title, maxLength: 160, decoration: InputDecoration(labelText: adminText(dialogContext, 'عنوان التحذير', 'Warning title'))),
-              const SizedBox(height: 8),
-              TextField(controller: body, minLines: 3, maxLines: 5, maxLength: 5000, decoration: InputDecoration(labelText: adminText(dialogContext, 'نص التحذير', 'Warning message'))),
-            ],
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(adminText(dialogContext, 'إرسال تحذير للمستخدم', 'Send user warning')),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: title,
+                  maxLength: 160,
+                  onChanged: (_) => setDialogState(() {}),
+                  decoration: InputDecoration(labelText: adminText(dialogContext, 'عنوان التحذير', 'Warning title')),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: body,
+                  minLines: 3,
+                  maxLines: 5,
+                  maxLength: 5000,
+                  onChanged: (_) => setDialogState(() {}),
+                  decoration: InputDecoration(labelText: adminText(dialogContext, 'نص التحذير', 'Warning message')),
+                ),
+              ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(adminText(dialogContext, 'إلغاء', 'Cancel')),
+            ),
+            FilledButton(
+              onPressed: title.text.trim().length < 2 || body.text.trim().length < 2
+                  ? null
+                  : () => Navigator.of(dialogContext).pop({
+                        'title': title.text.trim(),
+                        'body': body.text.trim(),
+                      }),
+              style: FilledButton.styleFrom(backgroundColor: _accent),
+              child: Text(adminText(dialogContext, 'إرسال التحذير', 'Send warning')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(adminText(dialogContext, 'إلغاء', 'Cancel'))),
-          FilledButton(
-            onPressed: title.text.trim().length < 2 || body.text.trim().length < 2
-                ? null
-                : () => Navigator.of(dialogContext).pop({'title': title.text.trim(), 'body': body.text.trim()}),
-            style: FilledButton.styleFrom(backgroundColor: _accent),
-            child: Text(adminText(dialogContext, 'إرسال التحذير', 'Send warning')),
-          ),
-        ],
       ),
     );
     title.dispose();
@@ -3934,6 +3964,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
                   controller: emailController,
                   keyboardType: TextInputType.emailAddress,
                   textDirection: TextDirection.ltr,
+                  onChanged: (_) => setDialogState(() {}),
                   decoration: InputDecoration(labelText: _email),
                 ),
                 if (balance > 0) ...[
