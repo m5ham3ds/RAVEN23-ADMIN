@@ -2160,11 +2160,12 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         membershipId: membershipId,
         permissions: result.toList(),
       );
-      if (!mounted) return;
+      if (!context.mounted) return;
       await _refresh();
-      if (messenger.mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(adminText(context, 'تم تحديث الصلاحيات.', 'Permissions updated.'))));
-      }
+      if (!context.mounted) return;
+      messenger.showSnackBar(SnackBar(
+        content: Text(adminText(context, 'تم تحديث الصلاحيات.', 'Permissions updated.')),
+      ));
     } catch (error) {
       if (messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));
@@ -2220,8 +2221,8 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         title: Text(adminText(dialogContext, 'تأكيد الإجراء', 'Confirm release action')),
         content: Text(adminText(
           dialogContext,
-          'هل تريد بالتأكيد ${verb} هذا الإصدار؟ سيتم تسجيل الإجراء في سجل العمليات.',
-          'Are you sure you want to ${verb} this release? The action will be recorded in the audit log.',
+          'هل تريد بالتأكيد $verb هذا الإصدار؟ سيتم تسجيل الإجراء في سجل العمليات.',
+          'Are you sure you want to $verb this release? The action will be recorded in the audit log.',
         )),
         actions: [
           TextButton(
