@@ -36,11 +36,9 @@ class AdminGoogleIdentityClient {
       );
     }
 
-    // Clear any stale Google Credential Manager relationship left behind by
-    // an earlier app version before starting a fresh authentication attempt.
-    // This does not remove the Android account or revoke OAuth consent.
-    await _google.signOut();
-
+    // Do not sign out before authentication. Credential Manager should be
+    // allowed to reuse the selected Google identity; sign-out belongs only to
+    // an explicit administrator logout or account-switch action.
     final account = await _google.authenticate();
     final idToken = account.authentication.idToken;
     if (idToken == null || idToken.trim().isEmpty) {
