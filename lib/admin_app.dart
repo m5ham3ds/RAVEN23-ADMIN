@@ -2225,26 +2225,56 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
-        child: Row(
+        child: Column(
           children: [
-            Expanded(
-              child: TextField(
-                controller: _searchController,
-                textDirection: TextDirection.ltr,
-                onSubmitted: (_) => _applySearch(),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    textDirection: TextDirection.ltr,
+                    onSubmitted: (_) => _applySearch(),
+                    decoration: InputDecoration(
+                      hintText: label,
+                      prefixIcon: const Icon(Icons.search),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  tooltip: adminText(context, 'بحث', 'Search'),
+                  onPressed: _applySearch,
+                  icon: const Icon(Icons.search),
+                ),
+              ],
+            ),
+            if (widget.endpoint == 'admin/users') ...[
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                value: _userStatusFilter,
                 decoration: InputDecoration(
-                  hintText: label,
-                  prefixIcon: const Icon(Icons.search),
+                  labelText: adminText(context, 'تصفية الحسابات', 'Filter accounts'),
                   isDense: true,
                 ),
+                items: [
+                  DropdownMenuItem(value: 'all', child: Text(adminText(context, 'كل الحسابات', 'All accounts'))),
+                  DropdownMenuItem(value: 'active', child: Text(adminText(context, 'نشطة', 'Active'))),
+                  DropdownMenuItem(value: 'suspended', child: Text(adminText(context, 'معلّقة', 'Suspended'))),
+                  DropdownMenuItem(value: 'verified', child: Text(adminText(context, 'موثقة', 'Verified'))),
+                  DropdownMenuItem(value: 'unverified', child: Text(adminText(context, 'غير موثقة', 'Unverified'))),
+                  DropdownMenuItem(value: 'guest', child: Text(adminText(context, 'ضيوف', 'Guests'))),
+                ],
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() {
+                    _userStatusFilter = value;
+                    _userPage = 1;
+                    _future = _load();
+                  });
+                },
               ),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filled(
-              tooltip: adminText(context, 'بحث', 'Search'),
-              onPressed: _applySearch,
-              icon: const Icon(Icons.search),
-            ),
+            ],
           ],
         ),
       ),
@@ -2951,11 +2981,22 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     dynamic data = raw;
     if (data is Map && data['data'] != null) data = data['data'];
 
-    final metrics = data is Map
-        ? (data['metrics'] is Map
-            ? data['metrics'] as Map
-            : data['summary'] is Map
-                ? data['summary'] as Map
+    final root = data is Map ? data as Map : null;
+    final announcements = root != null && root['announcements'] is List
+        ? List<dynamic>.from(root['announcements'] as List)
+        : <dynamic>[];
+    final runtimeSettings = root != null && root['settings'] is Map
+        ? Map<String, dynamic>.from(root['settings'] as Map)
+        : null;
+    final pagination = root != null && root['pagination'] is Map
+        ? Map<dynamic, dynamic>.from(root['pagination'] as Map)
+        : null;
+
+    final metrics = root != null
+        ? (root['metrics'] is Map
+            ? root['metrics'] as Map
+            : root['summary'] is Map
+                ? root['summary'] as Map
                 : null)
         : null;
     final metricEntries = metrics?.entries
@@ -3006,12 +3047,33 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       return _overviewDashboard(metrics, metricCards);
     }
 
+    final runtimeEditor = runtimeSettings == null
+        ? null
+        : _RuntimeSettingsEditor(
+            settings: runtimeSettings,
+            controller: context.read<AdminAppController>(),
+            onSaved: _refresh,
+          );
+    final announcementsView = announcements.isEmpty
+        ? null
+        : _announcementSection(announcements);
+
     if (data is List && metricCards.isNotEmpty) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ...metricCards,
+          if (announcementsView != null) ...[
+            const SizedBox(height: 18),
+            announcementsView,
+          ],
           const SizedBox(height: 18),
+          if (data.isEmpty)
+            _EmptyState(
+              icon: Icons.inbox_outlined,
+              title: adminText(context, 'لا توجد عناصر في قائمة الإرسال', 'No delivery queue items'),
+              detail: adminText(context, 'لا توجد رسائل Push في قائمة الانتظار حاليًا.', 'There are no push delivery queue records at this time.'),
+            ),
           for (final item in data.take(100))
             if (item is Map) _recordCard(context, item),
         ],
@@ -3021,11 +3083,28 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     if (metricCards.isNotEmpty) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: metricCards,
+        children: [
+          if (runtimeEditor != null) runtimeEditor,
+          ...metricCards,
+        ],
       );
     }
 
     if (data is List && data.isEmpty) {
+      if (runtimeEditor != null || announcementsView != null) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (runtimeEditor != null) runtimeEditor,
+            if (announcementsView != null) announcementsView,
+            _EmptyState(
+              icon: Icons.inbox_outlined,
+              title: adminText(context, 'لا توجد سجلات', 'No records'),
+              detail: adminText(context, 'لم يُرجع الخادم أي سجلات إضافية لهذا القسم.', 'The server returned no additional records for this section.'),
+            ),
+          ],
+        );
+      }
       return _EmptyState(
         icon: Icons.inbox_outlined,
         title: adminText(context, 'لا توجد سجلات', 'No records'),
@@ -3038,24 +3117,19 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     }
 
     if (data is List) {
-      if (data.isEmpty) {
-        return _EmptyState(
-          icon: Icons.inbox_outlined,
-          title: adminText(context, 'لا توجد سجلات', 'No records'),
-          detail: adminText(
-            context,
-            'لم يُرجع الخادم أي سجلات لهذا القسم.',
-            'The server returned no records for this section.',
-          ),
-        );
-      }
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (runtimeEditor != null) runtimeEditor,
+          if (announcementsView != null) announcementsView,
           for (final item in data.take(100))
             if (item is Map) _recordCard(context, item),
+          if (pagination != null) _userPaginationFooter(pagination),
         ],
       );
     }
+
+    if (runtimeEditor != null) return runtimeEditor;
 
     return _EmptyState(
       icon: Icons.verified_outlined,
@@ -3066,6 +3140,135 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         'The endpoint returned no displayable records.',
       ),
     );
+  }
+
+  Widget _announcementSection(List<dynamic> announcements) {
+    final controller = context.read<AdminAppController>();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          adminText(context, 'إعلانات صندوق RAVEN23 الداخلي', 'RAVEN23 in-app announcements'),
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        for (final value in announcements)
+          if (value is Map) _announcementCard(value, controller),
+      ],
+    );
+  }
+
+  Widget _announcementCard(Map<dynamic, dynamic> item, AdminAppController controller) {
+    final id = item['id']?.toString() ?? '';
+    final target = item['target_user_email']?.toString();
+    return Card(
+      child: ListTile(
+        leading: const CircleAvatar(
+          backgroundColor: _raised,
+          child: Icon(Icons.campaign_outlined, color: _accent),
+        ),
+        title: Text(item['title']?.toString() ?? adminText(context, 'إعلان', 'Announcement')),
+        subtitle: Text(
+          [
+            item['category']?.toString() ?? '',
+            target == null || target.isEmpty
+                ? adminText(context, 'إعلان عام', 'Broadcast')
+                : target,
+            item['published_at']?.toString() ?? '',
+            item['body']?.toString() ?? '',
+          ].where((value) => value.isNotEmpty).join(' • '),
+          maxLines: 4,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: controller.can('notifications.delete')
+            ? IconButton(
+                tooltip: adminText(context, 'حذف الإعلان', 'Delete announcement'),
+                onPressed: id.isEmpty ? null : () => _deleteAnnouncement(id),
+                icon: const Icon(Icons.delete_outline),
+              )
+            : null,
+        onTap: () => _showRecordDetails(context, item),
+      ),
+    );
+  }
+
+  Future<void> _deleteAnnouncement(String id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(adminText(dialogContext, 'حذف الإعلان', 'Delete announcement')),
+        content: Text(adminText(
+          dialogContext,
+          'سيُحذف الإعلان من صندوق المستخدمين. هذا لا يحذف سجلات تسليم Push.',
+          'This removes the announcement from users’ in-app inboxes. It does not delete push-delivery records.',
+        )),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(adminText(dialogContext, 'إلغاء', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: _accent),
+            child: Text(adminText(dialogContext, 'حذف', 'Delete')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final controller = context.read<AdminAppController>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await controller.deleteAnnouncement(id);
+      if (!mounted) return;
+      await _refresh();
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(
+        content: Text(adminText(context, 'تم حذف الإعلان.', 'Announcement deleted.')),
+      ));
+    } catch (error) {
+      if (mounted && messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    }
+  }
+
+  Widget _userPaginationFooter(Map<dynamic, dynamic> pagination) {
+    final page = int.tryParse(pagination['page']?.toString() ?? '') ?? _userPage;
+    final lastPage = int.tryParse(pagination['last_page']?.toString() ?? '') ?? page;
+    final total = int.tryParse(pagination['total']?.toString() ?? '') ?? 0;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: adminText(context, 'الصفحة السابقة', 'Previous page'),
+              onPressed: page <= 1 ? null : () => _changeUserPage(page - 1),
+              icon: const Icon(Icons.chevron_left),
+            ),
+            Expanded(
+              child: Text(
+                adminText(context, 'صفحة ' + page.toString() + ' من ' + lastPage.toString() + ' • ' + total.toString() + ' حساب', 'Page ' + page.toString() + ' of ' + lastPage.toString() + ' • ' + total.toString() + ' accounts'),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            IconButton(
+              tooltip: adminText(context, 'الصفحة التالية', 'Next page'),
+              onPressed: page >= lastPage ? null : () => _changeUserPage(page + 1),
+              icon: const Icon(Icons.chevron_right),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _changeUserPage(int page) {
+    setState(() {
+      _userPage = page;
+      _future = _load();
+    });
   }
 
   Widget _overviewDashboard(Map metrics, List<Widget> metricCards) {
