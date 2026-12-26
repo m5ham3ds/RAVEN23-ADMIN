@@ -126,7 +126,8 @@ class AdminApiClient {
   Future<dynamic> postAdmin(String path, {Object? data}) =>
       _request('POST', path, data: data);
 
-  Future<dynamic> deleteAdmin(String path) => _request('DELETE', path);
+  Future<dynamic> deleteAdmin(String path, {Object? data}) => _request('DELETE', path, data: data);
+  Future<dynamic> putAdmin(String path, {Object? data}) => _request('PUT', path, data: data);
 
   Future<dynamic> patchAdmin(String path, {Object? data}) =>
       _request('PATCH', path, data: data);
@@ -548,6 +549,66 @@ class AdminAppController extends ChangeNotifier {
     );
   }
 
+  Future<void> suspendUser(String id, {String? reason}) async {
+    if (!can('users.suspend')) throw const AdminApiException('User suspension permission is required.');
+    final client = apiClient;
+    if (client == null) throw const AdminApiException('The administrator API is not configured.');
+    await client.postAdmin('admin/users/$id/suspend', data: {'reason': reason?.trim()});
+  }
+  Future<void> restoreUser(String id) async {
+    if (!can('users.restore')) throw const AdminApiException('User restoration permission is required.');
+    final client = apiClient;
+    if (client == null) throw const AdminApiException('The administrator API is not configured.');
+    await client.postAdmin('admin/users/$id/restore');
+  }
+  Future<void> revokeUserSessions(String id) async {
+    if (!can('users.sessions.revoke')) throw const AdminApiException('Session revocation permission is required.');
+    final client = apiClient;
+    if (client == null) throw const AdminApiException('The administrator API is not configured.');
+    await client.postAdmin('admin/users/$id/sessions/revoke');
+  }
+  Future<void> updateUserEntitlement(String id, {required String action, int? days}) async {
+    if (!can('users.subscription.manage')) throw const AdminApiException('Subscription permission is required.');
+    if (action != 'grant' && action != 'revoke') throw const AdminApiException('Invalid subscription action.');
+    if (action == 'grant' && (days == null || days < 1 || days > 3650)) throw const AdminApiException('Subscription duration must be between 1 and 3650 days.');
+    final client = apiClient;
+    if (client == null) throw const AdminApiException('The administrator API is not configured.');
+    await client.postAdmin('admin/users/$id/entitlement', data: {'action': action, if (days != null) 'days': days});
+  }
+  Future<void> deleteUser(String id, {required String email, required bool acknowledgeWalletCredit}) async {
+    if (!can('users.delete')) throw const AdminApiException('User deletion permission is required.');
+    final client = apiClient;
+    if (client == null) throw const AdminApiException('The administrator API is not configured.');
+    await client.deleteAdmin('admin/users/$id', data: {'confirm_email': email.trim(), 'acknowledge_wallet_credit': acknowledgeWalletCredit});
+  }
+  Future<void> warnUser(String id, {required String title, required String body}) async {
+    if (!can('users.warn')) throw const AdminApiException('User warning permission is required.');
+    final client = apiClient;
+    if (client == null) throw const AdminApiException('The administrator API is not configured.');
+    await client.postAdmin('admin/users/$id/warning', data: {'title': title.trim(), 'body': body.trim()});
+  }
+  Future<void> publishAnnouncement({required String title, required String body, required String category, int? targetUserId}) async {
+    if (!can('notifications.publish')) throw const AdminApiException('Notification publishing permission is required.');
+    final client = apiClient;
+    if (client == null) throw const AdminApiException('The administrator API is not configured.');
+    await client.postAdmin('admin/notifications/announcements', data: {'title': title.trim(), 'body': body.trim(), 'category': category, if (targetUserId != null) 'target_user_id': targetUserId});
+  }
+  Future<void> deleteAnnouncement(String id) async {
+    if (!can('notifications.delete')) throw const AdminApiException('Notification deletion permission is required.');
+    final client = apiClient;
+    if (client == null) throw const AdminApiException('The administrator API is not configured.');
+    await client.deleteAdmin('admin/notifications/announcements/$id');
+  }
+  Future<Map<String, dynamic>> updateRuntimeSettings({required bool maintenanceMode, required String message}) async {
+    if (!can('config.write')) throw const AdminApiException('Runtime settings write permission is required.');
+    final client = apiClient;
+    if (client == null) throw const AdminApiException('The administrator API is not configured.');
+    final response = await client.putAdmin('admin/runtime-config', data: {'maintenance_mode': maintenanceMode, 'maintenance_message': message.trim()});
+    final data = response is Map ? response['data'] : null;
+    final settings = data is Map ? data['settings'] : null;
+    return settings is Map ? Map<String, dynamic>.from(settings) : <String, dynamic>{};
+  }
+
   Future<void> revokeAdministrator(String membershipId) async {
     if (!can('admins.revoke')) {
       throw const AdminApiException('Administrator revoke permission is required.');
@@ -568,7 +629,8 @@ class AdminAppController extends ChangeNotifier {
     }
     const allowed = <String>{
       'dashboard.read', 'users.read', 'users.suspend', 'users.restore',
-      'users.sessions.revoke', 'notifications.read', 'notifications.publish',
+      'users.sessions.revoke', 'users.delete', 'users.subscription.manage', 'users.warn',
+      'notifications.read', 'notifications.publish', 'notifications.delete',
       'releases.read', 'releases.publish', 'releases.block', 'releases.restore',
       'config.read', 'config.write', 'system.maintenance', 'admins.read',
       'admins.invite', 'admins.update_permissions', 'admins.revoke', 'audit.read',
