@@ -1428,7 +1428,36 @@ class _AdminShellState extends State<_AdminShell> {
         moreSelected ? primary.length : primary.indexWhere((item) => item.endpoint == selected.endpoint);
 
     return Scaffold(
+      drawer: wide
+          ? null
+          : Drawer(
+              width: 304,
+              backgroundColor: _page,
+              child: SafeArea(
+                child: _AdminNavigationPanel(
+                  destinations: visible,
+                  session: state.session,
+                  selectedEndpoint: selected.endpoint,
+                  onDestinationSelected: (destination) {
+                    final destinationIndex = visible.indexOf(destination);
+                    if (destinationIndex >= 0) {
+                      setState(() => _selectedIndex = destinationIndex);
+                    }
+                    Navigator.of(context).pop();
+                  },
+                ),
+              ),
+            ),
       appBar: AppBar(
+        leading: wide
+            ? null
+            : Builder(
+                builder: (drawerContext) => IconButton(
+                  tooltip: adminText(context, 'القائمة الجانبية', 'Open navigation'),
+                  onPressed: () => Scaffold.of(drawerContext).openDrawer(),
+                  icon: const Icon(Icons.menu_rounded),
+                ),
+              ),
         title: Row(
           children: [
             Container(
@@ -1473,20 +1502,29 @@ class _AdminShellState extends State<_AdminShell> {
       body: Row(
         children: [
           if (wide)
-            NavigationRail(
-              selectedIndex: index,
-              onDestinationSelected: (value) =>
-                  setState(() => _selectedIndex = value),
-              labelType: NavigationRailLabelType.all,
-              backgroundColor: _surface,
-              destinations: [
-                for (final item in visible)
-                  NavigationRailDestination(
-                    icon: Icon(item.icon),
-                    selectedIcon: Icon(item.icon, color: _accent),
-                    label: Text(_label(context, item)),
+            SizedBox(
+              width: 276,
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: _surface,
+                  border: BorderDirectional(
+                    end: BorderSide(color: _outline),
                   ),
-              ],
+                ),
+                child: SafeArea(
+                  child: _AdminNavigationPanel(
+                    destinations: visible,
+                    session: state.session,
+                    selectedEndpoint: selected.endpoint,
+                    onDestinationSelected: (destination) {
+                      final destinationIndex = visible.indexOf(destination);
+                      if (destinationIndex >= 0) {
+                        setState(() => _selectedIndex = destinationIndex);
+                      }
+                    },
+                  ),
+                ),
+              ),
             ),
           Expanded(
             child: selected.endpoint == 'local/settings'
@@ -1537,7 +1575,10 @@ class _AdminShellState extends State<_AdminShell> {
     List<_AdminDestination> visible,
   ) {
     final extras = visible.where((item) => !const {
-      'admin/overview', 'admin/users', 'admin/notifications',
+      'admin/overview',
+      'admin/users',
+      'admin/notifications',
+      'admin/releases',
     }.contains(item.endpoint)).toList();
     showModalBottomSheet<void>(
       context: context,
@@ -1572,6 +1613,269 @@ class _AdminShellState extends State<_AdminShell> {
       adminText(context, item.titleAr, item.titleEn);
 }
 
+
+
+class _AdminNavigationPanel extends StatelessWidget {
+  const _AdminNavigationPanel({
+    required this.destinations,
+    required this.session,
+    required this.selectedEndpoint,
+    required this.onDestinationSelected,
+  });
+
+  final List<_AdminDestination> destinations;
+  final AdminSession? session;
+  final String selectedEndpoint;
+  final ValueChanged<_AdminDestination> onDestinationSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: const Color(0x22FF0000),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0x66FF0000)),
+                    ),
+                    child: const Text(
+                      'R23',
+                      style: TextStyle(
+                        color: _accent,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'RAVEN23',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.1,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          adminText(context, 'لوحة الإدارة', 'ADMIN CONTROL PANEL'),
+                          style: const TextStyle(
+                            color: _muted,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.7,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: _raised,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: _outline),
+                ),
+                child: Row(
+                  children: [
+                    const CircleAvatar(
+                      radius: 21,
+                      backgroundColor: Color(0x22FF0000),
+                      child: Icon(
+                        Icons.admin_panel_settings_outlined,
+                        color: _accent,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            session?.displayName.isNotEmpty == true
+                                ? session!.displayName
+                                : adminText(context, 'مشرف', 'Administrator'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            session?.email ?? '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: _muted,
+                              fontSize: 11,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            (session?.role ?? 'administrator').toUpperCase(),
+                            style: const TextStyle(
+                              color: _accent,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(22, 2, 18, 10),
+          child: Row(
+            children: [
+              Text(
+                adminText(context, 'التنقل', 'NAVIGATION'),
+                style: const TextStyle(
+                  color: _muted,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.1,
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Expanded(child: Divider(color: _outline, height: 1)),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 14),
+            children: [
+              for (final destination in destinations)
+                _destinationTile(context, destination),
+            ],
+          ),
+        ),
+        const Divider(height: 1, color: _outline),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(18, 14, 18, 18),
+          child: Row(
+            children: [
+              const Icon(Icons.lock_outline_rounded, color: _muted, size: 15),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  adminText(
+                    context,
+                    'جلسة إدارة محمية',
+                    'PROTECTED ADMIN SESSION',
+                  ),
+                  style: const TextStyle(
+                    color: _muted,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.55,
+                  ),
+                ),
+              ),
+              Container(
+                width: 7,
+                height: 7,
+                decoration: const BoxDecoration(
+                  color: Color(0xFF36C982),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _destinationTile(
+    BuildContext context,
+    _AdminDestination destination,
+  ) {
+    final selected = destination.endpoint == selectedEndpoint;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Material(
+        color: selected ? const Color(0x22FF0000) : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => onDestinationSelected(destination),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: selected ? const Color(0x66FF0000) : Colors.transparent,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  destination.icon,
+                  size: 21,
+                  color: selected ? _accent : _muted,
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Text(
+                    adminText(
+                      context,
+                      destination.titleAr,
+                      destination.titleEn,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: selected ? Colors.white : const Color(0xFFE0E0E0),
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (selected)
+                  Container(
+                    width: 6,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: _accent,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _AdminSettingsPage extends StatelessWidget {
   const _AdminSettingsPage();
