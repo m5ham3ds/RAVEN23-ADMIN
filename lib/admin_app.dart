@@ -2041,6 +2041,8 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
   final TextEditingController _releaseNotes = TextEditingController();
   final Set<String> _administratorPermissions = {'dashboard.read'};
   String _searchQuery = '';
+  String _userStatusFilter = 'all';
+  int _userPage = 1;
   bool _grantingAdministrator = false;
   bool _creatingRelease = false;
   bool _forceUpdate = false;
@@ -2094,6 +2096,8 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
           (widget.endpoint == 'admin/users' || widget.endpoint == 'admin/audit-logs'))
         'q': _searchQuery,
       if (widget.endpoint == 'admin/users') 'per_page': 25,
+      if (widget.endpoint == 'admin/users') 'page': _userPage,
+      if (widget.endpoint == 'admin/users') 'status': _userStatusFilter,
     };
     return context.read<AdminAppController>().loadResource(
           widget.endpoint,
@@ -2105,6 +2109,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
   void _applySearch() {
     setState(() {
       _searchQuery = _searchController.text.trim();
+      _userPage = 1;
       _future = _load();
     });
   }
@@ -2155,6 +2160,12 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
               if (widget.endpoint == 'admin/releases' &&
                   state.can('releases.publish'))
                 _releaseDraftCard(context, state),
+              if (widget.endpoint == 'admin/notifications' &&
+                  state.can('notifications.publish'))
+                _AnnouncementComposer(
+                  controller: state,
+                  onPublished: _refresh,
+                ),
               if (!allowed)
                 _EmptyState(
                   icon: Icons.lock_outline,
@@ -2454,10 +2465,38 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
           title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
           subtitle: Text(subtitle, maxLines: 3, overflow: TextOverflow.ellipsis),
           trailing: trailing,
-          onTap: () => _showRecordDetails(context, item),
+          onTap: () => widget.endpoint == 'admin/users'
+              ? _showUserDetails(context, item)
+              : _showRecordDetails(context, item),
         ),
       ),
     );
+  }
+
+  Future<void> _showUserDetails(
+    BuildContext context,
+    Map<dynamic, dynamic> item,
+  ) async {
+    final id = item['id']?.toString() ?? '';
+    if (id.isEmpty) return;
+    final controller = context.read<AdminAppController>();
+    try {
+      final raw = await controller.loadResource(
+        'admin/users/' + id,
+        permission: 'users.read',
+      );
+      dynamic data = raw;
+      if (data is Map && data['data'] is Map) data = data['data'];
+      if (data is Map && context.mounted) {
+        _showRecordDetails(context, Map<dynamic, dynamic>.from(data));
+      }
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString())),
+        );
+      }
+    }
   }
 
   void _showRecordDetails(BuildContext context, Map<dynamic, dynamic> item) {
@@ -2473,12 +2512,35 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       add('name', adminText(context, 'الاسم', 'Name'));
       add('email', 'Email');
       add('username', 'Username');
-      add('status', adminText(context, 'الحالة', 'Status'));
+      add('status', adminText(context, 'حالة الحساب', 'Account state'));
+      add('account_status', adminText(context, 'حالة الوصول', 'Access status'));
+      add('suspension_reason', adminText(context, 'سبب التعليق', 'Suspension reason'));
+      add('suspended_at', adminText(context, 'تاريخ التعليق', 'Suspended at'));
       add('provider', adminText(context, 'طريقة الدخول', 'Sign-in provider'));
+      add('is_guest', adminText(context, 'حساب ضيف', 'Guest account'));
+      add('is_verified', adminText(context, 'حساب موثق', 'Verified account'));
+      add('is_admin', adminText(context, 'عضوية إدارية', 'Administrator account'));
+      add('admin_role', adminText(context, 'الدور الإداري', 'Administrator role'));
       add('joined_at', adminText(context, 'تاريخ الانضمام', 'Joined'));
       add('last_seen_at', adminText(context, 'آخر ظهور', 'Last seen'));
       add('devices_count', adminText(context, 'الأجهزة المسجلة', 'Registered devices'));
       add('push_subscriptions_count', adminText(context, 'اشتراكات الإشعارات', 'Push subscriptions'));
+      final wallet = item['wallet'];
+      if (wallet is Map) {
+        details.add(MapEntry(
+          adminText(context, 'المحفظة', 'Wallet'),
+          wallet.entries.map((entry) => entry.key.toString() + ': ' + entry.value.toString()).join('\\n'),
+        ));
+      }
+      final entitlements = item['entitlements'];
+      if (entitlements is List && entitlements.isNotEmpty) {
+        details.add(MapEntry(
+          adminText(context, 'الاستحقاقات', 'Entitlements'),
+          entitlements.map((entry) => entry is Map
+              ? entry.entries.map((field) => field.key.toString() + ': ' + field.value.toString()).join(', ')
+              : entry.toString()).join('\\n\\n'),
+        ));
+      }
     } else if (widget.endpoint == 'admin/notifications') {
       add('id', 'ID');
       add('notification_type', adminText(context, 'نوع الإشعار', 'Notification type'));
@@ -2565,9 +2627,15 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                   ),
                 ),
               if (widget.endpoint == 'admin/notifications')
-                const _Notice(text: 'Push delivery and campaign publishing remain unavailable while the provider and announcement publication model are unapproved.'),
+                const _Notice(
+                  text: 'Published announcements appear in the RAVEN23 in-app inbox. They do not send push notifications; external push delivery remains disabled until a provider is enabled.',
+                ),
               if (widget.endpoint == 'admin/users')
-                const _Notice(text: 'Account suspension, subscription changes and permanent deletion are not active controls until the matching server-side lifecycle and authorization endpoints exist.'),
+                _UserActionPanel(
+                  item: item,
+                  controller: context.read<AdminAppController>(),
+                  onChanged: _refresh,
+                ),
               if (widget.endpoint == 'admin/administrators' &&
                   context.read<AdminAppController>().can('admins.update_permissions') &&
                   item['role']?.toString() != 'owner' &&
