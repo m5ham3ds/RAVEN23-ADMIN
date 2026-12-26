@@ -62,6 +62,16 @@ jobs:
       - name: Generate isolated Android host project
         run: bash tool/bootstrap_android.sh "$ANDROID_ABI"
 
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: raven23-admin-gradle-${{ runner.os }}-${{ hashFiles('tool/bootstrap_android.sh', 'tool/configure_android_abi.py', 'tool/configure_admin_ci_signing.py') }}
+          restore-keys: |
+            raven23-admin-gradle-${{ runner.os }}-
+
       - name: Restore ADMIN CI development signing key
         uses: actions/cache@v4
         with:
