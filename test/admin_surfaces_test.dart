@@ -32,6 +32,9 @@ class _RecordedRequest {
 
 class _AdminSurfaceAdapter implements HttpClientAdapter {
   final List<_RecordedRequest> requests = [];
+  final List<Map<String, dynamic>> announcements = [];
+  final List<Map<String, dynamic>> releases = [];
+  final List<Map<String, dynamic>> administrators = [];
 
   static const _userRecord = <String, dynamic>{
     'id': 7,
@@ -52,7 +55,9 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
     const marker = '/api/v1/';
     final path = uri.path;
     final index = path.indexOf(marker);
-    return index < 0 ? path.replaceFirst(RegExp(r'^/+'), '') : path.substring(index + marker.length);
+    return index < 0
+        ? path.replaceFirst(RegExp(r'^/+'), '')
+        : path.substring(index + marker.length);
   }
 
   dynamic _decodeData(dynamic value) {
@@ -64,6 +69,16 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
       }
     }
     return value;
+  }
+
+  Map<String, dynamic>? _findById(
+    List<Map<String, dynamic>> records,
+    String id,
+  ) {
+    for (final record in records) {
+      if (record['id']?.toString() == id) return record;
+    }
+    return null;
   }
 
   dynamic _responseFor(String method, String path) {
@@ -107,16 +122,90 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
         'success': true,
         'data': {
           'items': <dynamic>[],
-          'announcements': <dynamic>[],
+          'announcements': announcements,
         },
       };
+    }
+
+    if (method == 'PATCH' &&
+        path.startsWith('admin/notifications/announcements/')) {
+      final id = path.substring('admin/notifications/announcements/'.length);
+      final item = _findById(announcements, id);
+      if (item != null && requests.last.data is Map) {
+        item.addAll(Map<String, dynamic>.from(requests.last.data as Map));
+      }
+      return {'success': true, 'data': <String, dynamic>{}};
+    }
+
+    if (method == 'DELETE' &&
+        path.startsWith('admin/notifications/announcements/')) {
+      final id = path.substring('admin/notifications/announcements/'.length);
+      announcements.removeWhere((item) => item['id']?.toString() == id);
+      return {'success': true, 'data': <String, dynamic>{}};
     }
 
     if (method == 'GET' && path == 'admin/releases') {
       return {
         'success': true,
-        'data': {'items': <dynamic>[]},
+        'data': {'items': releases},
       };
+    }
+
+    if (method == 'PUT' &&
+        path.startsWith('admin/releases/') &&
+        !path.endsWith('/publish') &&
+        !path.endsWith('/block') &&
+        !path.endsWith('/restore')) {
+      final id = path.substring('admin/releases/'.length);
+      final item = _findById(releases, id);
+      if (item != null && requests.last.data is Map) {
+        item.addAll(Map<String, dynamic>.from(requests.last.data as Map));
+      }
+      return {'success': true, 'data': <String, dynamic>{}};
+    }
+
+    if (method == 'POST' &&
+        (path.endsWith('/publish') ||
+            path.endsWith('/block') ||
+            path.endsWith('/restore'))) {
+      final segments = path.split('/');
+      final action = segments.last;
+      final id = segments[segments.length - 2];
+      final item = _findById(releases, id);
+      if (item != null) {
+        item['status'] = switch (action) {
+          'publish' => 'published',
+          'block' => 'blocked',
+          _ => 'published',
+        };
+      }
+      return {'success': true, 'data': <String, dynamic>{}};
+    }
+
+    if (method == 'GET' && path == 'admin/administrators') {
+      return {
+        'success': true,
+        'data': {'items': administrators},
+      };
+    }
+
+    if (method == 'PATCH' &&
+        path.startsWith('admin/administrators/') &&
+        path.endsWith('/permissions')) {
+      final segments = path.split('/');
+      final id = segments[segments.length - 2];
+      final item = _findById(administrators, id);
+      if (item != null && requests.last.data is Map) {
+        item['permissions'] =
+            (requests.last.data as Map)['permissions'] ?? <String>[];
+      }
+      return {'success': true, 'data': <String, dynamic>{}};
+    }
+
+    if (method == 'DELETE' && path.startsWith('admin/administrators/')) {
+      final id = path.substring('admin/administrators/'.length);
+      administrators.removeWhere((item) => item['id']?.toString() == id);
+      return {'success': true, 'data': <String, dynamic>{}};
     }
 
     if (method == 'GET' && path == 'admin/runtime-config') {
