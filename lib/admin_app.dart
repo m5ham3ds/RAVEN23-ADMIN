@@ -1565,9 +1565,14 @@ class _AdminShellState extends State<_AdminShell> {
               ),
             ),
             const SizedBox(width: 10),
-            const Text(
-              'RAVEN23 ADMIN',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            const Flexible(
+              child: Text(
+                'RAVEN23 ADMIN',
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
             ),
           ],
         ),
@@ -3697,12 +3702,23 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(children: [
-                  const Icon(Icons.info_outline, color: _accent),
-                  const SizedBox(width: 8),
-                  Text(adminText(context, 'نطاق لوحة المعلومات', 'Dashboard scope'),
-                      style: const TextStyle(fontWeight: FontWeight.w800)),
-                ]),
+                Row(
+                  children: [
+                    const Icon(Icons.info_outline, color: _accent),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        adminText(
+                          context,
+                          'نطاق لوحة المعلومات',
+                          'Dashboard scope',
+                        ),
+                        softWrap: true,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 12),
                 Text(
                   adminText(
