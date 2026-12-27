@@ -288,7 +288,19 @@ void main() {
 
       await tester.tap(find.textContaining('Sample User'));
       await _pumpFrames(tester);
-      expect(find.text('إجراءات إدارة الحساب'), findsOneWidget);
+      final detailRequest = harness.adapter.requests.lastWhere(
+        (request) =>
+            request.method == 'GET' && request.path == 'admin/users/7',
+      );
+      expect(detailRequest.path, 'admin/users/7');
+      final actionHeading = find.text('إجراءات إدارة الحساب');
+      await tester.dragUntilVisible(
+        actionHeading,
+        find.byType(Scrollable).last,
+        const Offset(0, -300),
+      );
+      await _pumpFrames(tester, frames: 8);
+      expect(actionHeading, findsOneWidget);
       expect(find.text('تعليق الحساب'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
@@ -355,7 +367,12 @@ void main() {
       );
 
       final save = find.text('حفظ كمسودة');
-      await tester.ensureVisible(save);
+      await tester.dragUntilVisible(
+        save,
+        find.byType(Scrollable).first,
+        const Offset(0, -300),
+      );
+      await _pumpFrames(tester, frames: 4);
       await tester.tap(save);
       await _pumpFrames(tester);
 
