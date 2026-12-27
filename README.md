@@ -17,7 +17,7 @@ This app has no public registration or separate administrator password. It authe
 
 The server must validate every administrator request and permission independently. Client-side role/permission checks only control presentation. The app fails closed if the admin API is missing, rejects the session, or cannot revalidate it.
 
-**The backend API code now includes** email/password and Google admin authentication, TOTP enrollment/verification, separate admin sessions, server permission middleware, owner bootstrap, and administrator membership grant/list/update/revoke routes. These changes are not yet deployed to the live backend: first deploy and apply the additive migration, then run the owner bootstrap command. Other product-management endpoints (users, releases, announcements and runtime configuration) remain separate future work.
+**Backend implementation status:** the backend now includes email/password and Google admin authentication, TOTP enrollment/verification, separate admin sessions, server permission middleware, owner bootstrap, administrator membership management, user lifecycle operations, in-app announcements, release lifecycle/draft editing, and supported runtime maintenance controls. These routes have corresponding backend feature coverage and have passed the current-main CI gates recorded in the Phase25 report. Passing repository CI does not by itself prove that a particular production deployment, migration, owner bootstrap, or live device flow has been completed; those operational checks must be verified separately before declaring live acceptance.
 
 This GitHub repository is currently public. Assume source code and APKs can be inspected or copied. Do not rely on app secrecy: server-side authorization is the effective access boundary. Repository visibility can be changed in GitHub settings if private source distribution is desired.
 
@@ -49,11 +49,13 @@ The APK gate rejects any native library outside the selected ABI and verifies th
 
 The generated Android application ID is `com.m5ham3ds.raven23admin`. The API URL is configuration, not a credential. Do not embed secrets with `--dart-define`.
 
-## Initial implementation status
+## Current implementation status
 
-The current foundation includes bilingual Arabic/English UI, responsive navigation, RAVEN23 theme and typography, secure token storage, strict admin-only request paths, same-account email/password and Google sign-in, first-use TOTP enrollment, session revalidation, permission-aware sections, focused unit tests, and selectable single-ABI Android CI builds. Google Android sign-in for distributed ADMIN APKs additionally requires the ADMIN package's Android OAuth client and the SHA-1 of a stable signing certificate.
+The client includes bilingual Arabic/English UI, mobile bottom navigation and drawer, a persistent wide-screen sidebar, dashboard, user search/filter/pagination and lifecycle actions, in-app announcement create/edit/delete, supported runtime maintenance settings, release draft editing and lifecycle actions, administrator grant/permission/revoke management, audit views, secure ADMIN sessions, and exact permission-aware client operation checks. The server remains the authorization authority for every request.
 
-User management, announcements, release policy, runtime settings, administrator invitations, and audit records are represented by the client/API contract. Their live data and write operations remain unavailable until matching backend endpoints exist.
+Phase25 adds request-contract tests for positive operations, invalid input and pre-network permission denial. Phase26 adds layout regression coverage for the ADMIN theme, dashboard and Settings at compact phone widths and the mobile-to-wide navigation breakpoint. The latest CI and artifact evidence are recorded in the corresponding phase reports. These tests do not replace physical-device acceptance of live authentication, Google Android sign-in, or each privileged workflow.
+
+Intentionally unsupported or deferred: live external Push delivery/provider selection, arbitrary wallet balance adjustments, user identity/credential edits, mutation of already-published releases, and exposure or mutation of deployment secrets.
 
 
 The Administrators section includes a permission-scoped grant form for existing verified RAVEN23 accounts and a revoke action for non-owner memberships. Granting access does not create a user or send a password; the recipient signs in with their existing RAVEN23 email/password or linked Google identity and enrolls their own authenticator before receiving an ADMIN session.
@@ -66,4 +68,4 @@ The Android CI job caches its development keystore and explicitly configures the
 
 ## Login / Google sign-in repair
 
-The ADMIN build now uses the live RAVEN23 backend URL, persistent CI signing and the existing Web OAuth server client ID. The current verified ARM64 artifact is documented in `phases/PHASE-20-ADMIN-LOGIN-REPAIR-2026-12-25.md`. Google Android OAuth still requires registering package `com.m5ham3ds.raven23admin` with its verified signer SHA-1 in Google Cloud.
+The ADMIN build uses the RAVEN23 backend API URL, persistent CI development signing and the configured Web OAuth server client ID. The stable ADMIN CI signer fingerprint is `3c9edb8672aaddff3d3dcb653803580fc3ba2d6a` (SHA-1). CI verifies that the produced APK is signed by this certificate; successful CI signing is not proof of Google sign-in on a physical device. Real-device Google acceptance must use the Android OAuth client for package `com.m5ham3ds.raven23admin` and this exact signer, then complete an actual sign-in test. See `phases/PHASE-20-ADMIN-LOGIN-REPAIR-2026-12-25.md`.
