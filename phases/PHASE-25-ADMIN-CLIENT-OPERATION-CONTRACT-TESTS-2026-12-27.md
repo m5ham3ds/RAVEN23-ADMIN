@@ -70,3 +70,25 @@ The final backend style repair removed one duplicate blank line before the permi
 **Phase24 Backend authorization matrix: CI ACCEPTED.**  
 **Phase25 ADMIN client operation contracts: CI ACCEPTED.**  
 The ADMIN source and tests are on `main`; no branch was created.
+
+## Backend mainline revalidation after Phase24 — 27 December 2026
+
+The Backend main branch advanced beyond the original Phase24 acceptance SHA as follow-up formatting and Pint-baseline commits were added around `PublicSubtitleController.php`. The final current Backend head is now `a94eefb1ccaf70022717a7954d8fb1e0cf76d372`. Comparing the Phase24 acceptance SHA `5c8bf72f77cd4e609a07a0c6fced282adea291dd` with this head shows only two touched paths: `app/Http/Controllers/Api/PublicSubtitleController.php` and the new `pint.json`. The follow-up fixes did not change admin authorization routes or the Phase24 permission matrix.
+
+All four Backend gates passed on this exact current head:
+
+- [Docker Validation](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/52047198964) — SUCCESS; build/test job 32/32 and trusted release-evidence signing job 17/17.
+- [Security Scans](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/52047198943) — SUCCESS; 12/12.
+- [Authentication Regression](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/52047198968) — SUCCESS; 12/12.
+- [Laravel Pint](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/52047198940) — SUCCESS; 7/7.
+
+Docker evidence on `a94eefb`: SQLite feature suite 289 passed / 3,006 assertions; PostgreSQL auth/media integration 45 passed / 773 assertions with two optional skips; secondary SQLite feature suite 188 passed / 2,070 assertions; S3Mock integration 2 passed / 13 assertions. The PostgreSQL 18 migration rehearsal preserved synthetic account/session/cache/queue data, and encrypted plus full-schema backup/restore checks passed. The isolated rollback rehearsal and SHA-bound provenance/SBOM packaging also passed.
+
+The trusted signer job completed successfully and uploaded:
+- Release bundle artifact [`raven23-release-bundle-a94eefb`](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/52047198964/artifacts/17951143202) — 569,545,432 bytes.
+- Release inputs [`raven23-release-inputs-a94eefb`](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/52047198964/artifacts/17951177808).
+- Synthetic backup/restore evidence [`raven23-phase12-synthetic-restore-a94eefb`](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/52047198964/artifacts/17950813974).
+
+The interim Pint failures were diagnosed and corrected without disabling any rule: ordered imports, blank-line-before-return, and Laravel `phpdoc_align` spacing (the preset requires two spaces after `@param` and between the type and variable). The final Pint gate is green on `a94eefb`.
+
+**Current Backend main CI status: ACCEPTED on `a94eefb`.** No production deployment or Render/Neon configuration change was made.
