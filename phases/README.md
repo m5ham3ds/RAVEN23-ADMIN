@@ -284,6 +284,51 @@ See [Phase26 implementation](https://github.com/m5ham3ds/RAVEN23-ADMIN/commit/77
 
 Physical-device acceptance remains separate, including actual Google Android sign-in and real-device verification of privileged user, notification, release and runtime workflows. CI widget tests do not establish live production behavior. Only `RAVEN23-ADMIN` was changed; `RAVEN23` and `RAVEN23-BACKEND` were untouched.
 
+## Phase27 — ADMIN operational surface interaction tests — 27 December 2026
+
+**Disposition: CI ACCEPTED.** The new operational-surface widget tests are accepted on ADMIN main SHA `bfd8ad84100db126e386faf9a80b6263fad7239c`. Android CI #70 succeeded: [run 52177604119](https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/52177604119).
+
+### Coverage added
+
+Added `test/admin_surfaces_test.dart`, which mounts the real `RavenAdminApp` with an isolated in-memory admin session and a deterministic Dio HTTP adapter. The adapter records request method, API path, query parameters and payload, and returns fixture data locally; these tests do not reach Render, Neon, Google, or any production service.
+
+Four end-to-end widget flows are covered:
+
+1. **Users:** search by name/email/username, verify that the search query is sent to `GET admin/users`, open a returned user, fetch `GET admin/users/{id}`, and inspect the account-action surface.
+2. **In-app announcements:** complete the title/body form and verify the `POST admin/notifications/announcements` payload and default category.
+3. **Release drafts:** enter a version, build number, HTTPS URL and notes, then verify the `POST admin/releases` request and Android/stable metadata.
+4. **Runtime settings:** open the navigation drawer, change maintenance mode and the public maintenance message, then verify the `PUT admin/runtime-config` payload.
+
+Every flow runs at a compact 320 logical-pixel phone width. The earlier Phase26 responsive tests remain present and continue to verify dashboard/settings across compact, intermediate and wide widths.
+
+### Failure diagnosis and repairs
+
+- **Run #67** stopped at analysis. The new TextField finder dereferenced nullable `InputDecoration` properties, and an earlier documentation tree had omitted `RavenAdminApp` plus `admin_layout_test.dart`. The source and accepted Phase26 layout test were restored from the known-good Phase26 commit; finders now use null-aware access.
+- **Run #68** passed formatting and analysis but exposed two interaction-test problems: the user action section is lower in a scrollable detail sheet, and the release save button can sit behind the bottom navigation while the keyboard is open.
+- **Run #69** confirmed that trying to drag a generic Scrollable while the keyboard remained open selected a scroll area outside the visible test viewport. The test was corrected to dismiss the keyboard after text entry, then interact with the page/detail ListView that actually owns the target content. The user test also explicitly verifies the detail endpoint request before checking the action panel.
+- **Run #70** passed the full suite. No CI gate was disabled and no test was converted into a superficial static assertion.
+
+### Acceptance evidence — run #70
+
+- Python Android ABI configuration suite: 21 passed.
+- Python ADMIN build/OAuth configuration suite: 4 passed.
+- Dart formatting: success.
+- `flutter analyze --fatal-infos`: no issues.
+- Flutter unit/widget suite: **21 passed**.
+- Release APK: built successfully (20.5 MB).
+- Package: `com.m5ham3ds.raven23admin`.
+- ABI: `arm64-v8a` only; APK inventory includes `libapp.so`, `libdartjni.so`, and `libflutter.so` under the selected ABI.
+- Signer SHA-1: `3c9edb8672aaddff3d3dcb653803580fc3ba2d6a`.
+- Artifact: `RAVEN23-ADMIN-arm64-v8a-apk`, ID `18003336124`, size 10,484,589 bytes, SHA-256 `e3b6824d45160298655b83f2582855cc4eb84937b585825e2a213827965101c9`, expires 10 January 2027.
+
+See [Android CI #70](https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/52177604119) and [ARM64 APK artifact](https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/52177604119/artifacts/18003336124).
+
+### Acceptance boundaries
+
+The four widget workflows validate client navigation, form behavior and the exact API contract against a mock adapter. They do not represent a live Render call, a Neon mutation, Push delivery, a deployed maintenance-mode change, a published release or real-device acceptance. Physical-device verification is still required for Google Android sign-in and privileged workflows against the deployed backend. The CI development keystore remains for repeatable test builds only, not production distribution.
+
+Only `RAVEN23-ADMIN` was changed. The main `RAVEN23` app and `RAVEN23-BACKEND` were untouched.
+
 ### Backend current-main revalidation — 27 December 2026
 
 After Phase24, the Backend mainline advanced to `a94eefb1ccaf70022717a7954d8fb1e0cf76d372`. Its current tree was revalidated: Docker (32/32) plus trusted signer (17/17), Security (12/12), Authentication (12/12), and Pint (7/7) all succeeded on that same SHA. Docker reported 289 SQLite feature tests / 3,006 assertions, 45 PostgreSQL auth/media tests / 773 assertions (two optional skips), 188 secondary SQLite tests / 2,070 assertions, and S3Mock 2 / 13 assertions. Backup/restore, PostgreSQL migration rehearsal, and isolated rollback passed; the trusted release bundle and attestations were uploaded. The formatting issues found during this follow-up were corrected; no authorization behavior was changed and no production deployment was performed. See the [Phase25 report](PHASE-25-ADMIN-CLIENT-OPERATION-CONTRACT-TESTS-2026-12-27.md) for the exact CI runs and artifact links.
