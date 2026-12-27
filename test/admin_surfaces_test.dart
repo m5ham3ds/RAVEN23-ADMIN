@@ -514,4 +514,318 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+
+  testWidgets(
+    'Announcement edit and deletion require explicit confirmation and persist',
+    (tester) async {
+      final harness = await _SurfaceHarness.create();
+      addTearDown(harness.dispose);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      harness.adapter.announcements.add({
+        'id': 9,
+        'title': 'Old announcement',
+        'body': 'Old announcement body',
+        'category': 'info',
+        'status': 'published',
+        'published_at': '2026-12-27T10:00:00Z',
+      });
+      await _mountAtPhoneWidth(tester, harness);
+      await _selectBottomDestination(tester, 'الإشعارات');
+
+      final edit = find.byTooltip('تعديل الإعلان');
+      expect(edit, findsOneWidget);
+      await tester.tap(edit);
+      await _pumpFrames(tester, frames: 6);
+      expect(find.text('تعديل الإعلان المنشور'), findsOneWidget);
+
+      await tester.enterText(_textFieldWithLabel('العنوان'), 'Updated announcement');
+      await tester.enterText(
+        _textFieldWithLabel('المحتوى'),
+        'Updated announcement body',
+      );
+      tester.testTextInput.hide();
+      await _pumpFrames(tester, frames: 4);
+      final save = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('حفظ التعديلات'),
+      );
+      await tester.tap(save);
+      await _pumpFrames(tester);
+
+      final updateRequest = harness.adapter.requests.lastWhere(
+        (request) =>
+            request.method == 'PATCH' &&
+            request.path == 'admin/notifications/announcements/9',
+      );
+      expect(updateRequest.data['title'], 'Updated announcement');
+      expect(updateRequest.data['body'], 'Updated announcement body');
+      expect(updateRequest.data['category'], 'info');
+      expect(harness.adapter.announcements.single['title'], 'Updated announcement');
+
+      final delete = find.byTooltip('حذف الإعلان');
+      expect(delete, findsOneWidget);
+      await tester.tap(delete);
+      await _pumpFrames(tester, frames: 4);
+      expect(find.text('سيُحذف الإعلان من صندوق المستخدمين. هذا لا يحذف سجلات تسليم Push.'), findsOneWidget);
+      final cancel = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('إلغاء'),
+      );
+      await tester.tap(cancel);
+      await _pumpFrames(tester, frames: 4);
+      expect(
+        harness.adapter.requests.where(
+          (request) =>
+              request.method == 'DELETE' &&
+              request.path == 'admin/notifications/announcements/9',
+        ),
+        isEmpty,
+      );
+      expect(harness.adapter.announcements, hasLength(1));
+
+      await tester.tap(find.byTooltip('حذف الإعلان'));
+      await _pumpFrames(tester, frames: 4);
+      final confirmDelete = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('حذف'),
+      );
+      await tester.tap(confirmDelete);
+      await _pumpFrames(tester);
+      expect(
+        harness.adapter.requests.any(
+          (request) =>
+              request.method == 'DELETE' &&
+              request.path == 'admin/notifications/announcements/9',
+        ),
+        isTrue,
+      );
+      expect(harness.adapter.announcements, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Release draft edit and publish/block/restore actions are confirmed',
+    (tester) async {
+      final harness = await _SurfaceHarness.create();
+      addTearDown(harness.dispose);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      harness.adapter.releases.add({
+        'id': 12,
+        'platform': 'android',
+        'channel': 'stable',
+        'version': '1.0.0',
+        'build_number': 100,
+        'minimum_supported_build': null,
+        'status': 'draft',
+        'force_update': false,
+        'download_url': 'https://downloads.example.test/raven.apk',
+        'release_notes': 'Original notes',
+      });
+      await _mountAtPhoneWidth(tester, harness);
+      await _selectBottomDestination(tester, 'الإصدارات');
+
+      await tester.tap(find.byTooltip('تعديل المسودة'));
+      await _pumpFrames(tester, frames: 4);
+      expect(find.text('تعديل مسودة الإصدار'), findsOneWidget);
+
+      await tester.enterText(_textFieldWithLabel('رقم الإصدار'), '1.1.0');
+      await tester.enterText(_textFieldWithLabel('رقم البناء'), '110');
+      await tester.enterText(
+        _textFieldWithLabel('رابط التنزيل HTTPS'),
+        'https://downloads.example.test/raven-1.1.0.apk',
+      );
+      await tester.enterText(
+        _textFieldWithLabel('ملاحظات الإصدار'),
+        'Updated release notes',
+      );
+      tester.testTextInput.hide();
+      await _pumpFrames(tester, frames: 5);
+      final saveDraft = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('حفظ المسودة'),
+      );
+      await tester.tap(saveDraft);
+      await _pumpFrames(tester);
+
+      final updateRequest = harness.adapter.requests.lastWhere(
+        (request) => request.method == 'PUT' && request.path == 'admin/releases/12',
+      );
+      expect(updateRequest.data['version'], '1.1.0');
+      expect(updateRequest.data['build_number'], 110);
+      expect(
+        updateRequest.data['download_url'],
+        'https://downloads.example.test/raven-1.1.0.apk',
+      );
+      expect(updateRequest.data['release_notes'], 'Updated release notes');
+
+      await tester.tap(find.byTooltip('نشر الإصدار'));
+      await _pumpFrames(tester, frames: 4);
+      expect(find.text('تأكيد الإجراء'), findsOneWidget);
+      await tester.tap(find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('إلغاء'),
+      ));
+      await _pumpFrames(tester, frames: 4);
+      expect(
+        harness.adapter.requests.where(
+          (request) =>
+              request.method == 'POST' &&
+              request.path == 'admin/releases/12/publish',
+        ),
+        isEmpty,
+      );
+      expect(harness.adapter.releases.single['status'], 'draft');
+
+      await tester.tap(find.byTooltip('نشر الإصدار'));
+      await _pumpFrames(tester, frames: 4);
+      await tester.tap(find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('تأكيد'),
+      ));
+      await _pumpFrames(tester);
+      expect(
+        harness.adapter.requests.any(
+          (request) =>
+              request.method == 'POST' &&
+              request.path == 'admin/releases/12/publish',
+        ),
+        isTrue,
+      );
+      expect(harness.adapter.releases.single['status'], 'published');
+
+      await tester.tap(find.byTooltip('حظر الإصدار'));
+      await _pumpFrames(tester, frames: 4);
+      await tester.tap(find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('تأكيد'),
+      ));
+      await _pumpFrames(tester);
+      expect(
+        harness.adapter.requests.any(
+          (request) =>
+              request.method == 'POST' &&
+              request.path == 'admin/releases/12/block',
+        ),
+        isTrue,
+      );
+      expect(harness.adapter.releases.single['status'], 'blocked');
+
+      await tester.tap(find.byTooltip('استعادة الإصدار'));
+      await _pumpFrames(tester, frames: 4);
+      await tester.tap(find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('تأكيد'),
+      ));
+      await _pumpFrames(tester);
+      expect(
+        harness.adapter.requests.any(
+          (request) =>
+              request.method == 'POST' &&
+              request.path == 'admin/releases/12/restore',
+        ),
+        isTrue,
+      );
+      expect(harness.adapter.releases.single['status'], 'published');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Administrator permissions update and membership revoke are confirmed',
+    (tester) async {
+      final harness = await _SurfaceHarness.create();
+      addTearDown(harness.dispose);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      harness.adapter.administrators.add({
+        'id': 55,
+        'display_name': 'Delegated Admin',
+        'name': 'Delegated Admin',
+        'email': 'delegate@example.test',
+        'role': 'administrator',
+        'status': 'active',
+        'permissions': ['dashboard.read'],
+      });
+      await _mountAtPhoneWidth(tester, harness);
+
+      await tester.tap(find.byTooltip('القائمة الجانبية'));
+      await _pumpFrames(tester, frames: 6);
+      await tester.tap(find.text('المشرفون'));
+      await _pumpFrames(tester);
+      expect(find.text('Delegated Admin'), findsOneWidget);
+      await tester.tap(find.text('Delegated Admin'));
+      await _pumpFrames(tester, frames: 4);
+
+      final editPermissions = find.text('تعديل الصلاحيات');
+      await tester.ensureVisible(editPermissions);
+      await tester.tap(editPermissions);
+      await _pumpFrames(tester, frames: 4);
+      expect(find.text('تعديل صلاحيات المشرف'), findsOneWidget);
+
+      final usersRead = find.text('users.read');
+      await tester.ensureVisible(usersRead);
+      await tester.tap(usersRead);
+      await _pumpFrames(tester, frames: 3);
+      await tester.tap(find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('حفظ'),
+      ));
+      await _pumpFrames(tester);
+
+      final permissionRequest = harness.adapter.requests.lastWhere(
+        (request) =>
+            request.method == 'PATCH' &&
+            request.path == 'admin/administrators/55/permissions',
+      );
+      final savedPermissions = List<String>.from(
+        permissionRequest.data['permissions'] as List,
+      );
+      expect(savedPermissions, contains('dashboard.read'));
+      expect(savedPermissions, contains('users.read'));
+      expect(harness.adapter.administrators.single['permissions'], contains('users.read'));
+
+      final revoke = find.byTooltip('إلغاء الصلاحية');
+      expect(revoke, findsOneWidget);
+      await tester.tap(revoke);
+      await _pumpFrames(tester, frames: 4);
+      expect(find.text('إلغاء صلاحية المشرف؟'), findsOneWidget);
+      await tester.tap(find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('رجوع'),
+      ));
+      await _pumpFrames(tester, frames: 4);
+      expect(
+        harness.adapter.requests.where(
+          (request) =>
+              request.method == 'DELETE' &&
+              request.path == 'admin/administrators/55',
+        ),
+        isEmpty,
+      );
+      expect(harness.adapter.administrators, hasLength(1));
+
+      await tester.tap(find.byTooltip('إلغاء الصلاحية'));
+      await _pumpFrames(tester, frames: 4);
+      await tester.tap(find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('إلغاء الصلاحية'),
+      ));
+      await _pumpFrames(tester);
+      expect(
+        harness.adapter.requests.any(
+          (request) =>
+              request.method == 'DELETE' &&
+              request.path == 'admin/administrators/55',
+        ),
+        isTrue,
+      );
+      expect(harness.adapter.administrators, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
 }
