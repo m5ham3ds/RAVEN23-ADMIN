@@ -18,12 +18,8 @@ class _MemoryAdminTokenStore implements AdminTokenStore {
 }
 
 class _RecordingAdapter implements HttpClientAdapter {
-  _RecordingAdapter({
-    this.responseBody =
-        '{"success":true,"data":{"settings":{"maintenance_mode":true,"maintenance_message":"Scheduled"}}}',
-  });
-
-  final String responseBody;
+  final String responseBody =
+      '{"success":true,"data":{"settings":{"maintenance_mode":true,"maintenance_message":"Scheduled"}}}';
   final List<RequestOptions> requests = [];
 
   @override
