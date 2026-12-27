@@ -227,12 +227,12 @@ Future<void> _pumpFrames(
 
 Finder _textFieldWithLabel(String label) => find.byWidgetPredicate(
       (widget) =>
-          widget is TextField && widget.decoration.labelText == label,
+          widget is TextField && widget.decoration?.labelText == label,
       description: 'TextField with label "$label"',
     );
 
 Finder _textFieldWithHint(String hint) => find.byWidgetPredicate(
-      (widget) => widget is TextField && widget.decoration.hintText == hint,
+      (widget) => widget is TextField && widget.decoration?.hintText == hint,
       description: 'TextField with hint "$hint"',
     );
 

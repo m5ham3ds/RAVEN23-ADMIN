@@ -958,9 +958,23 @@ class _RavenAdminBootstrapState extends State<RavenAdminBootstrap> {
   }
 
   @override
+  Widget build(BuildContext context) => RavenAdminApp(controller: _controller);
+}
+
+/// The ADMIN application view, separated from secure-storage bootstrap so the
+/// real navigation and responsive layouts can be exercised in widget tests.
+class RavenAdminApp extends StatelessWidget {
+  const RavenAdminApp({
+    required this.controller,
+    super.key,
+  });
+
+  final AdminAppController controller;
+
+  @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<AdminAppController>.value(
-      value: _controller,
+      value: controller,
       child: Consumer<AdminAppController>(
         builder: (context, state, child) => MaterialApp(
           title: 'RAVEN23 ADMIN',
@@ -1551,9 +1565,14 @@ class _AdminShellState extends State<_AdminShell> {
               ),
             ),
             const SizedBox(width: 10),
-            const Text(
-              'RAVEN23 ADMIN',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            const Flexible(
+              child: Text(
+                'RAVEN23 ADMIN',
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
             ),
           ],
         ),
@@ -3683,12 +3702,23 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(children: [
-                  const Icon(Icons.info_outline, color: _accent),
-                  const SizedBox(width: 8),
-                  Text(adminText(context, 'نطاق لوحة المعلومات', 'Dashboard scope'),
-                      style: const TextStyle(fontWeight: FontWeight.w800)),
-                ]),
+                Row(
+                  children: [
+                    const Icon(Icons.info_outline, color: _accent),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        adminText(
+                          context,
+                          'نطاق لوحة المعلومات',
+                          'Dashboard scope',
+                        ),
+                        softWrap: true,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 12),
                 Text(
                   adminText(
