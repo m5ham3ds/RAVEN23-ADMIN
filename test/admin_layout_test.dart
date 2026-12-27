@@ -158,7 +158,10 @@ void main() {
 
       harness.controller.toggleLocale();
       await tester.pumpAndSettle();
-      expect(find.text('Settings'), findsOneWidget);
+      expect(
+        find.text('Manage app preferences and your administrator session.'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     },
   );
