@@ -69,7 +69,8 @@ class _LayoutHarness {
 
     // Complete the controller's fail-closed startup before installing the
     // isolated test principal. No production identity or storage is used.
-    await Future<void>.delayed(Duration.zero);
+    await controller.restoreSession();
+    controller.isRestoring = false;
     controller.session = const AdminSession(
       id: 'layout-owner',
       displayName: 'Layout Test Owner',
@@ -87,6 +88,15 @@ class _LayoutHarness {
   }
 }
 
+Future<void> _pumpFrames(
+  WidgetTester tester, {
+  int frames = 12,
+}) async {
+  for (var frame = 0; frame < frames; frame++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 void main() {
   testWidgets(
     'ADMIN spacing theme preserves card, input and list-tile breathing room',
@@ -94,7 +104,7 @@ void main() {
       final harness = await _LayoutHarness.create();
       addTearDown(harness.dispose);
       await tester.pumpWidget(RavenAdminApp(controller: harness.controller));
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester);
 
       final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
       final theme = app.theme!;
@@ -123,8 +133,10 @@ void main() {
       for (final width in [320.0, 360.0, 412.0, 899.0, 900.0, 1024.0]) {
         tester.view.physicalSize = Size(width, 800);
         await tester.pumpWidget(RavenAdminApp(controller: harness.controller));
-        await tester.pumpAndSettle();
+        await _pumpFrames(tester);
 
+        expect(find.text('مؤشرات النظام'), findsOneWidget,
+            reason: 'Dashboard did not render at width $width.');
         expect(
           tester.takeException(),
           isNull,
@@ -137,7 +149,7 @@ void main() {
       tester.view.physicalSize = const Size(320, 800);
       await tester.pump();
       await tester.tap(find.byTooltip('الإعدادات'));
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester, frames: 8);
       expect(find.text('إدارة تفضيلات التطبيق والجلسة الإدارية.'), findsOneWidget);
       expect(
         tester.takeException(),
@@ -148,7 +160,7 @@ void main() {
       for (final width in [360.0, 900.0, 1024.0]) {
         tester.view.physicalSize = Size(width, 800);
         await tester.pump();
-        await tester.pumpAndSettle();
+        await _pumpFrames(tester, frames: 8);
         expect(
           tester.takeException(),
           isNull,
@@ -157,7 +169,7 @@ void main() {
       }
 
       harness.controller.toggleLocale();
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester, frames: 8);
       expect(
         find.text('Manage app preferences and your administrator session.'),
         findsOneWidget,
