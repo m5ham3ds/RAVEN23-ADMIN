@@ -958,9 +958,23 @@ class _RavenAdminBootstrapState extends State<RavenAdminBootstrap> {
   }
 
   @override
+  Widget build(BuildContext context) => RavenAdminApp(controller: _controller);
+}
+
+/// The ADMIN application view, separated from secure-storage bootstrap so the
+/// real navigation and responsive layouts can be exercised in widget tests.
+class RavenAdminApp extends StatelessWidget {
+  const RavenAdminApp({
+    required this.controller,
+    super.key,
+  });
+
+  final AdminAppController controller;
+
+  @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<AdminAppController>.value(
-      value: _controller,
+      value: controller,
       child: Consumer<AdminAppController>(
         builder: (context, state, child) => MaterialApp(
           title: 'RAVEN23 ADMIN',
