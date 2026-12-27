@@ -1016,15 +1016,20 @@ ThemeData _adminTheme() {
     cardTheme: CardThemeData(
       color: _surface,
       elevation: 0,
-      margin: EdgeInsets.zero,
+      // Keep independent sections visually separated when cards are stacked.
+      margin: const EdgeInsets.symmetric(vertical: 6),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
         side: const BorderSide(color: _outline),
       ),
     ),
+    listTileTheme: const ListTileThemeData(
+      minVerticalPadding: 8,
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: _surface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: const BorderSide(color: _outline),
@@ -1109,7 +1114,7 @@ class _AdminSignInPageState extends State<_AdminSignInPage> {
                           fontWeight: FontWeight.w800,
                         ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   Text(
                     adminText(
                       context,
@@ -1128,7 +1133,7 @@ class _AdminSignInPageState extends State<_AdminSignInPage> {
                       ),
                     ),
                   if (state.errorMessage != null) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     _Notice(text: state.errorMessage!, danger: true),
                   ],
                   if (!mfa) ...[
@@ -1150,7 +1155,7 @@ class _AdminSignInPageState extends State<_AdminSignInPage> {
                         prefixIcon: const Icon(Icons.alternate_email),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
                     TextField(
                       controller: _password,
                       enabled: !state.isBusy && state.backendConfigured,
@@ -1168,7 +1173,7 @@ class _AdminSignInPageState extends State<_AdminSignInPage> {
                       adminText(context, 'تحقق إضافي مطلوب', 'Additional verification required'),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     Text(
                       adminText(
                         context,
@@ -1178,7 +1183,7 @@ class _AdminSignInPageState extends State<_AdminSignInPage> {
                       style: const TextStyle(color: _muted, height: 1.5),
                     ),
                     if (state.mfaSetupSecret != null) ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 16),
                       SelectableText(
                         state.mfaSetupSecret!,
                         textAlign: TextAlign.center,
@@ -1189,7 +1194,7 @@ class _AdminSignInPageState extends State<_AdminSignInPage> {
                           letterSpacing: 1.2,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 12),
                       Text(
                         adminText(
                           context,
@@ -1238,7 +1243,7 @@ class _AdminSignInPageState extends State<_AdminSignInPage> {
                           ),
                   ),
                   if (!mfa) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     OutlinedButton.icon(
                       onPressed: state.isBusy || !state.backendConfigured
                           ? null
@@ -1266,7 +1271,7 @@ class _AdminSignInPageState extends State<_AdminSignInPage> {
                     ),
                   const SizedBox(height: 22),
                   const Divider(),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   Text(
                     adminText(
                       context,
@@ -1317,7 +1322,7 @@ class _BrandHeader extends StatelessWidget {
               semanticsLabel: 'RAVEN23',
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           const Text(
             'RAVEN23',
             style: TextStyle(
@@ -1739,7 +1744,7 @@ class _AdminNavigationPanel extends StatelessWidget {
                             letterSpacing: 1.1,
                           ),
                         ),
-                        const SizedBox(height: 3),
+                        const SizedBox(height: 6),
                         Text(
                           adminText(context, 'لوحة الإدارة', 'ADMIN CONTROL PANEL'),
                           style: const TextStyle(
@@ -1789,7 +1794,7 @@ class _AdminNavigationPanel extends StatelessWidget {
                               fontWeight: FontWeight.w800,
                             ),
                           ),
-                          const SizedBox(height: 3),
+                          const SizedBox(height: 6),
                           Text(
                             session?.email ?? '',
                             maxLines: 1,
@@ -1799,7 +1804,7 @@ class _AdminNavigationPanel extends StatelessWidget {
                               fontSize: 11,
                             ),
                           ),
-                          const SizedBox(height: 5),
+                          const SizedBox(height: 8),
                           Text(
                             (session?.role ?? 'administrator').toUpperCase(),
                             style: const TextStyle(
@@ -1888,7 +1893,7 @@ class _AdminNavigationPanel extends StatelessWidget {
   ) {
     final selected = destination.endpoint == selectedEndpoint;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 5),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: selected ? const Color(0x22FF0000) : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
@@ -1987,7 +1992,7 @@ class _AdminSettingsPage extends StatelessWidget {
           children: [
             Text(adminText(context, 'الإعدادات', 'Settings'),
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             Text(adminText(context, 'إدارة تفضيلات التطبيق والجلسة الإدارية.', 'Manage app preferences and your administrator session.'),
                 style: const TextStyle(color: _muted)),
             const SizedBox(height: 20),
@@ -2005,9 +2010,9 @@ class _AdminSettingsPage extends StatelessWidget {
                         children: [
                           Text(session?.displayName ?? 'Administrator',
                               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 8),
                           Text(session?.email ?? '', style: const TextStyle(color: _muted)),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 8),
                           Text(session?.role.toUpperCase() ?? '',
                               style: const TextStyle(color: _accent, fontWeight: FontWeight.w800, fontSize: 11)),
                         ],
@@ -2017,7 +2022,6 @@ class _AdminSettingsPage extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 14),
             Card(
               child: Column(
                 children: [
@@ -2040,7 +2044,6 @@ class _AdminSettingsPage extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 14),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -2049,10 +2052,10 @@ class _AdminSettingsPage extends StatelessWidget {
                   children: [
                     Text(adminText(context, 'حول RAVEN23 ADMIN', 'About RAVEN23 ADMIN'),
                         style: const TextStyle(fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     const Text('RAVEN23 ADMIN',
                         style: TextStyle(color: _accent, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 8),
                     Text(adminText(context,
                       'واجهة إدارة خاصة. لا يوجد تسجيل عام، وكل العمليات الحساسة يعاد التحقق من صلاحياتها في الخادم.',
                       'Private administration client. Public registration is disabled and sensitive actions are authorized by the server.',
@@ -2061,7 +2064,6 @@ class _AdminSettingsPage extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 14),
             Card(
               child: ListTile(
                 leading: const Icon(Icons.logout, color: Color(0xFFFF7777)),
@@ -2211,7 +2213,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                       fontWeight: FontWeight.w800,
                     ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
               Text(
                 widget.isOverview
                     ? adminText(context, 'حالة منظومة RAVEN23', 'RAVEN23 system overview')
@@ -2292,7 +2294,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         : adminText(context, 'ابحث بنوع العملية أو البريد', 'Search event or email');
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         child: Column(
           children: [
             Row(
@@ -2318,7 +2320,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
               ],
             ),
             if (widget.endpoint == 'admin/users') ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 14),
               DropdownButtonFormField<String>(
                 initialValue: _userStatusFilter,
                 decoration: InputDecoration(
@@ -2362,7 +2364,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                     fontWeight: FontWeight.w800,
                   ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             Text(
               adminText(
                 context,
@@ -2371,7 +2373,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
               ),
               style: const TextStyle(color: _muted, height: 1.4),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             TextField(
               controller: _releaseVersion,
               enabled: !_creatingRelease,
@@ -2380,7 +2382,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                 hintText: '1.0.0',
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             TextField(
               controller: _releaseBuild,
               enabled: !_creatingRelease,
@@ -2389,7 +2391,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                 labelText: adminText(context, 'رقم البناء', 'Build number'),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             TextField(
               controller: _releaseUrl,
               enabled: !_creatingRelease,
@@ -2399,7 +2401,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                 labelText: adminText(context, 'رابط APK آمن HTTPS', 'HTTPS APK download URL'),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             TextField(
               controller: _releaseNotes,
               enabled: !_creatingRelease,
@@ -2566,11 +2568,11 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                   ]);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Card(
         clipBehavior: Clip.antiAlias,
         child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           leading: const CircleAvatar(
             backgroundColor: _raised,
             child: Icon(Icons.circle, size: 10, color: _accent),
@@ -2736,15 +2738,15 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                 _firstField(item, const ['name', 'title', 'event', 'notification_type', 'version', 'email', 'id']),
                 style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               for (final detail in details)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.only(bottom: 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(detail.key, style: const TextStyle(color: _muted, fontSize: 12)),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 8),
                       SelectableText(detail.value, style: const TextStyle(height: 1.45)),
                     ],
                   ),
@@ -2941,7 +2943,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                     ],
                     onChanged: (value) => setDialogState(() => platform = value ?? 'android'),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: channel,
                     decoration: InputDecoration(labelText: adminText(dialogContext, 'قناة الإصدار', 'Release channel')),
@@ -2951,15 +2953,15 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                     ],
                     onChanged: (value) => setDialogState(() => channel = value ?? 'stable'),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   TextField(controller: version, onChanged: (_) => setDialogState(() {}), decoration: InputDecoration(labelText: adminText(dialogContext, 'رقم الإصدار', 'Version'))),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   TextField(controller: build, onChanged: (_) => setDialogState(() {}), keyboardType: TextInputType.number, decoration: InputDecoration(labelText: adminText(dialogContext, 'رقم البناء', 'Build number'))),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   TextField(controller: minimum, onChanged: (_) => setDialogState(() {}), keyboardType: TextInputType.number, decoration: InputDecoration(labelText: adminText(dialogContext, 'أقل بناء مدعوم (اختياري)', 'Minimum supported build (optional)'))),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   TextField(controller: url, onChanged: (_) => setDialogState(() {}), keyboardType: TextInputType.url, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: adminText(dialogContext, 'رابط التنزيل HTTPS', 'HTTPS download URL'))),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   TextField(controller: notes, onChanged: (_) => setDialogState(() {}), minLines: 2, maxLines: 5, decoration: InputDecoration(labelText: adminText(dialogContext, 'ملاحظات الإصدار', 'Release notes'))),
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
@@ -3101,7 +3103,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                     fontWeight: FontWeight.w800,
                   ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             Text(
               adminText(
                 context,
@@ -3110,7 +3112,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
               ),
               style: const TextStyle(color: _muted, height: 1.4),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             TextField(
               controller: _administratorEmail,
               enabled: !_grantingAdministrator,
@@ -3122,7 +3124,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                 prefixIcon: const Icon(Icons.alternate_email),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
               title: Text(
@@ -3136,8 +3138,8 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
+                    spacing: 10,
+                     runSpacing: 8,
                     children: [
                       for (final permission in _grantablePermissions)
                         FilterChip(
@@ -3160,7 +3162,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: _grantingAdministrator ||
                       _administratorEmail.text.trim().isEmpty ||
@@ -3266,7 +3268,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                               _metricLabel(entry.key.toString()),
                               style: const TextStyle(color: _muted),
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 14),
                             Text(
                               entry.value.toString(),
                               style: const TextStyle(
@@ -3394,7 +3396,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
           adminText(context, 'إعلانات صندوق RAVEN23 الداخلي', 'RAVEN23 in-app announcements'),
           style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         for (final value in announcements)
           if (value is Map) _announcementCard(value, controller),
       ],
@@ -3475,7 +3477,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                     onChanged: (_) => setDialogState(() {}),
                     decoration: InputDecoration(labelText: adminText(dialogContext, 'العنوان', 'Title')),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: body,
                     minLines: 3,
@@ -3484,7 +3486,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                     onChanged: (_) => setDialogState(() {}),
                     decoration: InputDecoration(labelText: adminText(dialogContext, 'المحتوى', 'Message')),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: category,
                     decoration: InputDecoration(labelText: adminText(dialogContext, 'التصنيف', 'Category')),
@@ -3588,7 +3590,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     final total = int.tryParse(pagination['total']?.toString() ?? '') ?? 0;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
             IconButton(
@@ -3656,7 +3658,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                       adminText(context, 'مركز التحكم', 'Control center'),
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 8),
                     Text(
                       adminText(context, 'ملخص تشغيلي مباشر لمنظومة RAVEN23.', 'A live operational summary of the RAVEN23 platform.'),
                       style: const TextStyle(color: _muted, height: 1.4),
@@ -3672,7 +3674,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
           adminText(context, 'مؤشرات النظام', 'System metrics'),
           style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         ...metricCards,
         const SizedBox(height: 18),
         Card(
@@ -3687,7 +3689,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                   Text(adminText(context, 'نطاق لوحة المعلومات', 'Dashboard scope'),
                       style: const TextStyle(fontWeight: FontWeight.w800)),
                 ]),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 Text(
                   adminText(
                     context,
@@ -3869,7 +3871,7 @@ class _AnnouncementComposerState extends State<_AnnouncementComposer> {
                 adminText(context, 'نشر إعلان داخل التطبيق', 'Publish an in-app announcement'),
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
               Text(
                 adminText(
                   context,
@@ -3878,14 +3880,14 @@ class _AnnouncementComposerState extends State<_AnnouncementComposer> {
                 ),
                 style: const TextStyle(color: _muted, height: 1.4),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               TextField(
                 controller: _title,
                 enabled: !_busy,
                 maxLength: 160,
                 decoration: InputDecoration(labelText: adminText(context, 'عنوان الإعلان', 'Announcement title')),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               TextField(
                 controller: _body,
                 enabled: !_busy,
@@ -3894,7 +3896,7 @@ class _AnnouncementComposerState extends State<_AnnouncementComposer> {
                 maxLength: 5000,
                 decoration: InputDecoration(labelText: adminText(context, 'محتوى الإعلان', 'Announcement message')),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _category,
                 decoration: InputDecoration(labelText: adminText(context, 'التصنيف', 'Category')),
@@ -3906,7 +3908,7 @@ class _AnnouncementComposerState extends State<_AnnouncementComposer> {
                 ],
                 onChanged: _busy ? null : (value) => setState(() => _category = value ?? 'info'),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: _busy ? null : _publish,
                 icon: _busy
@@ -3997,12 +3999,12 @@ class _RuntimeSettingsEditorState extends State<_RuntimeSettingsEditor> {
               adminText(context, 'التحكم الفعلي في النظام', 'Live system controls'),
               style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
             Text(
               adminText(context, 'تغيير وضع الصيانة ورسالة الصيانة العامة. لا تُعرض مفاتيح البيئة أو الأسرار هنا.', 'Change maintenance mode and its public message. Environment variables and secrets are never exposed here.'),
               style: const TextStyle(color: _muted, height: 1.4),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _maintenanceMode,
@@ -4013,7 +4015,7 @@ class _RuntimeSettingsEditorState extends State<_RuntimeSettingsEditor> {
                   ? adminText(context, 'مفعّل: ستُرفض عمليات دخول المستخدمين العادية.', 'Enabled: ordinary user sign-in and platform access are blocked.')
                   : adminText(context, 'متوقف: المنظومة تعمل بصورة طبيعية.', 'Disabled: the platform operates normally.')),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             TextField(
               controller: _message,
               enabled: canEdit && !_saving,
@@ -4027,7 +4029,7 @@ class _RuntimeSettingsEditorState extends State<_RuntimeSettingsEditor> {
                 adminText(context, 'تحتاج إلى صلاحية config.write لتعديل هذه الإعدادات.', 'The config.write permission is required to change these settings.'),
                 style: const TextStyle(color: _muted),
               ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: !canEdit || _saving ? null : _save,
               icon: _saving
@@ -4223,7 +4225,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
                   onChanged: (_) => setDialogState(() {}),
                   decoration: InputDecoration(labelText: adminText(dialogContext, 'عنوان التحذير', 'Warning title')),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 TextField(
                   controller: body,
                   minLines: 3,
@@ -4353,7 +4355,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(adminText(dialogContext, 'هذا الإجراء غير قابل للتراجع. اكتب البريد الإلكتروني الكامل لتأكيد الهوية.', 'This action cannot be undone. Type the exact account email to confirm the identity.')),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 TextField(
                   controller: emailController,
                   keyboardType: TextInputType.emailAddress,
@@ -4362,7 +4364,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
                   decoration: InputDecoration(labelText: _email),
                 ),
                 if (balance > 0) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   Text(
                     adminText(
                       dialogContext,
@@ -4416,6 +4418,16 @@ class _UserActionPanelState extends State<_UserActionPanel> {
         label: Text(title),
       );
 
+  Widget _spacedActionButton(
+    String title,
+    IconData icon,
+    VoidCallback action,
+  ) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: _actionButton(title, icon, action),
+      );
+
   @override
   Widget build(BuildContext context) {
     final permissions = widget.controller;
@@ -4428,20 +4440,20 @@ class _UserActionPanelState extends State<_UserActionPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Divider(height: 28),
+        const Divider(height: 32),
         Text(
           adminText(context, 'إجراءات إدارة الحساب', 'Account management actions'),
           style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 14),
         if (permissions.can('users.suspend') && !suspended)
-          _actionButton(adminText(context, 'تعليق الحساب', 'Suspend account'), Icons.pause_circle_outline, _suspend),
+          _spacedActionButton(adminText(context, 'تعليق الحساب', 'Suspend account'), Icons.pause_circle_outline, _suspend),
         if (permissions.can('users.restore') && suspended)
-          _actionButton(adminText(context, 'استعادة الحساب', 'Restore account'), Icons.play_circle_outline, _restore),
+          _spacedActionButton(adminText(context, 'استعادة الحساب', 'Restore account'), Icons.play_circle_outline, _restore),
         if (permissions.can('users.sessions.revoke'))
-          _actionButton(adminText(context, 'إلغاء الجلسات', 'Revoke sessions'), Icons.phonelink_erase, _revokeSessions),
+          _spacedActionButton(adminText(context, 'إلغاء الجلسات', 'Revoke sessions'), Icons.phonelink_erase, _revokeSessions),
         if (permissions.can('users.subscription.manage'))
-          _actionButton(
+          _spacedActionButton(
             _hasActiveAdFree
                 ? adminText(context, 'إلغاء إزالة الإعلانات', 'Revoke ad-free')
                 : adminText(context, 'منح إزالة الإعلانات', 'Grant ad-free'),
@@ -4449,9 +4461,9 @@ class _UserActionPanelState extends State<_UserActionPanel> {
             _manageEntitlement,
           ),
         if (permissions.can('users.warn'))
-          _actionButton(adminText(context, 'إرسال تحذير', 'Send warning'), Icons.warning_amber_outlined, _warn),
+          _spacedActionButton(adminText(context, 'إرسال تحذير', 'Send warning'), Icons.warning_amber_outlined, _warn),
         if (permissions.can('users.delete'))
-          _actionButton(adminText(context, 'حذف الحساب', 'Delete account'), Icons.delete_forever_outlined, _delete),
+          _spacedActionButton(adminText(context, 'حذف الحساب', 'Delete account'), Icons.delete_forever_outlined, _delete),
         if (_busy) const LinearProgressIndicator(color: _accent),
       ],
     );
@@ -4476,7 +4488,7 @@ class _EmptyState extends StatelessWidget {
           child: Column(
             children: [
               Icon(icon, size: 36, color: _muted),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               Text(
                 title,
                 textAlign: TextAlign.center,
@@ -4485,7 +4497,7 @@ class _EmptyState extends StatelessWidget {
                   fontSize: 17,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Text(
                 detail,
                 textAlign: TextAlign.center,
