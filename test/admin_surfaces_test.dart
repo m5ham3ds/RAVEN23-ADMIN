@@ -536,15 +536,22 @@ void main() {
 
       final edit = find.byTooltip('تعديل الإعلان');
       expect(edit, findsOneWidget);
+      await tester.ensureVisible(edit);
       await tester.tap(edit);
       await _pumpFrames(tester, frames: 6);
       expect(find.text('تعديل الإعلان المنشور'), findsOneWidget);
 
-      await tester.enterText(_textFieldWithLabel('العنوان'), 'Updated announcement');
-      await tester.enterText(
-        _textFieldWithLabel('المحتوى'),
-        'Updated announcement body',
+      final announcementFields = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
       );
+      expect(announcementFields, findsNWidgets(2));
+      final announcementTitle = announcementFields.at(0);
+      final announcementBody = announcementFields.at(1);
+      await tester.ensureVisible(announcementTitle);
+      await tester.enterText(announcementTitle, 'Updated announcement');
+      await tester.ensureVisible(announcementBody);
+      await tester.enterText(announcementBody, 'Updated announcement body');
       tester.testTextInput.hide();
       await _pumpFrames(tester, frames: 4);
       final save = find.descendant(
@@ -566,6 +573,7 @@ void main() {
 
       final delete = find.byTooltip('حذف الإعلان');
       expect(delete, findsOneWidget);
+      await tester.ensureVisible(delete);
       await tester.tap(delete);
       await _pumpFrames(tester, frames: 4);
       expect(find.text('سيُحذف الإعلان من صندوق المستخدمين. هذا لا يحذف سجلات تسليم Push.'), findsOneWidget);
@@ -585,7 +593,9 @@ void main() {
       );
       expect(harness.adapter.announcements, hasLength(1));
 
-      await tester.tap(find.byTooltip('حذف الإعلان'));
+      final deleteAgain = find.byTooltip('حذف الإعلان');
+      await tester.ensureVisible(deleteAgain);
+      await tester.tap(deleteAgain);
       await _pumpFrames(tester, frames: 4);
       final confirmDelete = find.descendant(
         of: find.byType(AlertDialog),
@@ -628,20 +638,34 @@ void main() {
       await _mountAtPhoneWidth(tester, harness);
       await _selectBottomDestination(tester, 'الإصدارات');
 
-      await tester.tap(find.byTooltip('تعديل المسودة'));
+      final editDraft = find.byTooltip('تعديل المسودة');
+      await tester.ensureVisible(editDraft);
+      await tester.tap(editDraft);
       await _pumpFrames(tester, frames: 4);
       expect(find.text('تعديل مسودة الإصدار'), findsOneWidget);
 
-      await tester.enterText(_textFieldWithLabel('رقم الإصدار'), '1.1.0');
-      await tester.enterText(_textFieldWithLabel('رقم البناء'), '110');
+      final draftFields = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      expect(draftFields, findsNWidgets(5));
+      final versionField = draftFields.at(0);
+      final buildField = draftFields.at(1);
+      final minimumBuildField = draftFields.at(2);
+      final downloadUrlField = draftFields.at(3);
+      final releaseNotesField = draftFields.at(4);
+      await tester.ensureVisible(versionField);
+      await tester.enterText(versionField, '1.1.0');
+      await tester.ensureVisible(buildField);
+      await tester.enterText(buildField, '110');
+      await tester.ensureVisible(minimumBuildField);
+      await tester.ensureVisible(downloadUrlField);
       await tester.enterText(
-        _textFieldWithLabel('رابط التنزيل HTTPS'),
+        downloadUrlField,
         'https://downloads.example.test/raven-1.1.0.apk',
       );
-      await tester.enterText(
-        _textFieldWithLabel('ملاحظات الإصدار'),
-        'Updated release notes',
-      );
+      await tester.ensureVisible(releaseNotesField);
+      await tester.enterText(releaseNotesField, 'Updated release notes');
       tester.testTextInput.hide();
       await _pumpFrames(tester, frames: 5);
       final saveDraft = find.descendant(
@@ -662,7 +686,9 @@ void main() {
       );
       expect(updateRequest.data['release_notes'], 'Updated release notes');
 
-      await tester.tap(find.byTooltip('نشر الإصدار'));
+      final publishDraft = find.byTooltip('نشر الإصدار');
+      await tester.ensureVisible(publishDraft);
+      await tester.tap(publishDraft);
       await _pumpFrames(tester, frames: 4);
       expect(find.text('تأكيد الإجراء'), findsOneWidget);
       await tester.tap(find.descendant(
@@ -680,7 +706,9 @@ void main() {
       );
       expect(harness.adapter.releases.single['status'], 'draft');
 
-      await tester.tap(find.byTooltip('نشر الإصدار'));
+      final publishUpdated = find.byTooltip('نشر الإصدار');
+      await tester.ensureVisible(publishUpdated);
+      await tester.tap(publishUpdated);
       await _pumpFrames(tester, frames: 4);
       await tester.tap(find.descendant(
         of: find.byType(AlertDialog),
@@ -697,7 +725,9 @@ void main() {
       );
       expect(harness.adapter.releases.single['status'], 'published');
 
-      await tester.tap(find.byTooltip('حظر الإصدار'));
+      final blockRelease = find.byTooltip('حظر الإصدار');
+      await tester.ensureVisible(blockRelease);
+      await tester.tap(blockRelease);
       await _pumpFrames(tester, frames: 4);
       await tester.tap(find.descendant(
         of: find.byType(AlertDialog),
@@ -714,7 +744,9 @@ void main() {
       );
       expect(harness.adapter.releases.single['status'], 'blocked');
 
-      await tester.tap(find.byTooltip('استعادة الإصدار'));
+      final restoreRelease = find.byTooltip('استعادة الإصدار');
+      await tester.ensureVisible(restoreRelease);
+      await tester.tap(restoreRelease);
       await _pumpFrames(tester, frames: 4);
       await tester.tap(find.descendant(
         of: find.byType(AlertDialog),
@@ -790,6 +822,7 @@ void main() {
 
       final revoke = find.byTooltip('إلغاء الصلاحية');
       expect(revoke, findsOneWidget);
+      await tester.ensureVisible(revoke);
       await tester.tap(revoke);
       await _pumpFrames(tester, frames: 4);
       expect(find.text('إلغاء صلاحية المشرف؟'), findsOneWidget);
@@ -808,7 +841,9 @@ void main() {
       );
       expect(harness.adapter.administrators, hasLength(1));
 
-      await tester.tap(find.byTooltip('إلغاء الصلاحية'));
+      final revokeAgain = find.byTooltip('إلغاء الصلاحية');
+      await tester.ensureVisible(revokeAgain);
+      await tester.tap(revokeAgain);
       await _pumpFrames(tester, frames: 4);
       await tester.tap(find.descendant(
         of: find.byType(AlertDialog),
