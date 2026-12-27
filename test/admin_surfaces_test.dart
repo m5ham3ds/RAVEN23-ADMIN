@@ -286,6 +286,8 @@ void main() {
       );
       expect(searchRequest.query['q'], 'sample');
 
+      tester.testTextInput.hide();
+      await _pumpFrames(tester, frames: 6);
       await tester.tap(find.textContaining('Sample User'));
       await _pumpFrames(tester);
       final detailRequest = harness.adapter.requests.lastWhere(
@@ -294,11 +296,8 @@ void main() {
       );
       expect(detailRequest.path, 'admin/users/7');
       final actionHeading = find.text('إجراءات إدارة الحساب');
-      await tester.dragUntilVisible(
-        actionHeading,
-        find.byType(Scrollable).last,
-        const Offset(0, -300),
-      );
+      final detailList = find.byType(ListView).last;
+      await tester.drag(detailList, const Offset(0, -420));
       await _pumpFrames(tester, frames: 8);
       expect(actionHeading, findsOneWidget);
       expect(find.text('تعليق الحساب'), findsOneWidget);
@@ -365,13 +364,11 @@ void main() {
         _textFieldWithLabel('ملاحظات الإصدار'),
         'Responsive ADMIN improvements.',
       );
+      tester.testTextInput.hide();
+      await _pumpFrames(tester, frames: 6);
 
       final save = find.text('حفظ كمسودة');
-      await tester.dragUntilVisible(
-        save,
-        find.byType(Scrollable).first,
-        const Offset(0, -300),
-      );
+      await tester.ensureVisible(save);
       await _pumpFrames(tester, frames: 4);
       await tester.tap(save);
       await _pumpFrames(tester);
