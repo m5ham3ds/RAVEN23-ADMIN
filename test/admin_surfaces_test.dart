@@ -366,6 +366,23 @@ Future<void> _mountAtPhoneWidth(
 
 
 
+String _visibleTextSnapshot(WidgetTester tester) => find
+    .byType(Text)
+    .evaluate()
+    .map((element) {
+      final widget = element.widget as Text;
+      return widget.data ?? widget.textSpan?.toPlainText() ?? '';
+    })
+    .where((value) => value.isNotEmpty)
+    .join(' | ');
+
+String _visibleIconSnapshot(WidgetTester tester) => find
+    .byType(Icon)
+    .evaluate()
+    .map((element) =>
+        (element.widget as Icon).icon?.codePoint.toRadixString(16) ?? 'none')
+    .join(', ');
+
 Future<void> _selectBottomDestination(
   WidgetTester tester,
   String label,
@@ -585,6 +602,9 @@ void main() {
       );
       expect(harness.adapter.announcements, hasLength(1));
       await _pumpFrames(tester, frames: 8);
+      debugPrint('NOTIFICATION_UI_TEXTS: ${_visibleTextSnapshot(tester)}');
+      debugPrint('NOTIFICATION_UI_ICONS: ${_visibleIconSnapshot(tester)}');
+      debugPrint('NOTIFICATION_RESPONSE: ${jsonEncode(notificationEnvelope)}');
       expect(find.text('Old announcement'), findsOneWidget);
 
       final edit = find.byIcon(Icons.edit_outlined);
@@ -708,6 +728,9 @@ void main() {
       expect(find.text('1.0.0'), findsOneWidget);
 
       expect(harness.adapter.releases.single['status'], 'draft');
+      debugPrint('RELEASE_UI_TEXTS: ${_visibleTextSnapshot(tester)}');
+      debugPrint('RELEASE_UI_ICONS: ${_visibleIconSnapshot(tester)}');
+      debugPrint('RELEASE_CAN_PUBLISH: ${harness.controller.can('releases.publish')}');
       final editDraft = find.byIcon(Icons.edit_outlined);
       expect(editDraft, findsOneWidget);
       await tester.ensureVisible(editDraft);
@@ -915,6 +938,8 @@ void main() {
       expect(harness.adapter.administrators, hasLength(1));
 
       final revokeAgain = find.byIcon(Icons.person_remove_alt_1_outlined);
+      debugPrint('ADMIN_REVOKE_UI_TEXTS: ${_visibleTextSnapshot(tester)}');
+      debugPrint('ADMIN_REVOKE_UI_ICONS: ${_visibleIconSnapshot(tester)}');
       await tester.ensureVisible(revokeAgain);
       expect(revokeAgain.hitTestable(), findsOneWidget);
       await tester.tap(revokeAgain);
