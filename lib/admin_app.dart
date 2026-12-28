@@ -2277,10 +2277,37 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
   }
 
   Future<void> _refresh() async {
-    setState(() => _future = _load());
+    final refreshFuture = _load();
+    assert(() {
+      debugPrint(
+        'ADMIN_REFRESH_START endpoint=${widget.endpoint} '
+        'state=${identityHashCode(this)} mounted=$mounted',
+      );
+      return true;
+    }());
+    setState(() => _future = refreshFuture);
     try {
-      await _future;
-    } catch (_) {
+      final result = await refreshFuture;
+      assert(() {
+        final data = result is Map ? result['data'] : null;
+        final items = data is Map ? data['items'] : null;
+        final first = items is List && items.isNotEmpty ? items.first : null;
+        debugPrint(
+          'ADMIN_REFRESH_DONE endpoint=${widget.endpoint} '
+          'state=${identityHashCode(this)} mounted=$mounted '
+          'dataType=${data.runtimeType} itemCount=${items is List ? items.length : '-'} '
+          'firstStatus=${first is Map ? first['status'] : '-'}',
+        );
+        return true;
+      }());
+    } catch (error) {
+      assert(() {
+        debugPrint(
+          'ADMIN_REFRESH_ERROR endpoint=${widget.endpoint} '
+          'state=${identityHashCode(this)} mounted=$mounted error=$error',
+        );
+        return true;
+      }());
       // The FutureBuilder renders the error state.
     }
   }
@@ -3204,10 +3231,34 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       ),
     );
     if (confirmed != true || !navigator.mounted) return;
+    assert(() {
+      debugPrint(
+        'ADMIN_RELEASE_ACTION_START action=$action id=$id '
+        'pageState=${identityHashCode(this)} mounted=$mounted '
+        'messengerMounted=${messenger.mounted}',
+      );
+      return true;
+    }());
     try {
       await controller.updateReleaseStatus(id, action);
+      assert(() {
+        debugPrint(
+          'ADMIN_RELEASE_ACTION_UPDATED action=$action id=$id '
+          'pageState=${identityHashCode(this)} mounted=$mounted '
+          'messengerMounted=${messenger.mounted}',
+        );
+        return true;
+      }());
       if (!mounted || !messenger.mounted) return;
       await _refresh();
+      assert(() {
+        debugPrint(
+          'ADMIN_RELEASE_ACTION_REFRESHED action=$action id=$id '
+          'pageState=${identityHashCode(this)} mounted=$mounted '
+          'messengerMounted=${messenger.mounted}',
+        );
+        return true;
+      }());
       if (!mounted || !messenger.mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(successMessage)));
     } catch (error) {
