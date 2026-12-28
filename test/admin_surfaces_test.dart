@@ -370,34 +370,29 @@ Future<void> _mountAtPhoneWidth(
 
 Future<void> _scrollResourcePageTo(
   WidgetTester tester,
-  Finder target,
-) async {
+  Finder target, {
+  int maxScrolls = 18,
+}) async {
   final pageScroll = find.byKey(
     const ValueKey('admin-resource-page-scroll'),
   );
   expect(pageScroll, findsOneWidget);
 
-  final scrollables = find.descendant(
-    of: pageScroll,
-    matching: find.byType(Scrollable),
-  );
-  expect(scrollables, findsAtLeastNWidgets(1));
-  // The page ListView is the first Scrollable; TextFields later in the page
-  // contribute their own nested editable Scrollables.
-  final position =
-      tester.state<ScrollableState>(scrollables.first).position;
-
-  // Resource pages use an eager ListView(children: [...]), so all result
-  // cards are present once their FutureBuilder has completed. Move the page
-  // to its end, then reveal the specific action rather than dragging on top
-  // of interactive fields/cards that may intercept gesture hit testing.
-  if (position.hasContentDimensions && position.maxScrollExtent > 0) {
-    position.jumpTo(position.maxScrollExtent);
+  for (var attempt = 0; attempt < maxScrolls; attempt++) {
+    if (target.hitTestable().evaluate().isNotEmpty) return;
+    final pageRect = tester.getRect(pageScroll);
+    final gestureOrigin = Offset(
+      pageRect.center.dx,
+      pageRect.top + pageRect.height * 0.55,
+    );
+    await tester.dragFrom(gestureOrigin, const Offset(0, -360));
     await _pumpFrames(tester, frames: 3);
   }
-  expect(target, findsOneWidget);
-  await tester.ensureVisible(target);
-  await _pumpFrames(tester, frames: 3);
+
+  if (target.evaluate().isNotEmpty) {
+    await tester.ensureVisible(target);
+    await _pumpFrames(tester, frames: 3);
+  }
   expect(
     target.hitTestable(),
     findsOneWidget,
@@ -869,10 +864,12 @@ void main() {
       );
       expect(harness.adapter.releases.single['status'], 'blocked');
 
-      // Publish and block each report success through ScaffoldMessenger.
-      // Let the queued snack bars finish before targeting the next card action.
-      await tester.pump(const Duration(seconds: 9));
-      await _pumpFrames(tester, frames: 4);
+      // The successful block action leaves a SnackBar over the page. Dismiss
+      // current and queued feedback before testing the next card action.
+      tester
+          .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
+          .clearSnackBars();
+      await _pumpFrames(tester, frames: 5);
       final restoreRelease = find.byIcon(Icons.restore);
       await _scrollResourcePageTo(tester, restoreRelease);
       await tester.tap(restoreRelease);
