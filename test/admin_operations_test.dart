@@ -323,6 +323,8 @@ void main() {
         'channel': 'stable',
         'version': '2.4.0',
         'build_number': 240,
+        'minimum_supported_build': null,
+        'grace_period_hours': 168,
         'download_url': 'https://downloads.example.test/raven23.apk',
         'release_notes': 'Maintenance and stability updates',
         'force_update': false,

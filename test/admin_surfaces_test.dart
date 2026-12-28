@@ -822,7 +822,7 @@ void main() {
         of: find.byType(AlertDialog),
         matching: find.byType(TextField),
       );
-      expect(draftFields, findsNWidgets(5));
+      expect(draftFields, findsNWidgets(6));
 
       void setDialogText(int index, String value) {
         final field = tester.widget<TextField>(draftFields.at(index));
@@ -839,8 +839,10 @@ void main() {
       // workflow verifies the existing draft's validation and saved payload.
       setDialogText(0, '1.1.0');
       setDialogText(1, '110');
-      setDialogText(3, 'https://downloads.example.test/raven-1.1.0.apk');
-      setDialogText(4, 'Updated release notes');
+      setDialogText(2, '400');
+      setDialogText(3, '168');
+      setDialogText(4, 'https://downloads.example.test/raven-1.1.0.apk');
+      setDialogText(5, 'Updated release notes');
       await _pumpFrames(tester, frames: 5);
       final saveDraft = find.descendant(
         of: find.byType(AlertDialog),
@@ -859,7 +861,8 @@ void main() {
         'https://downloads.example.test/raven-1.1.0.apk',
       );
       expect(updateRequest.data['release_notes'], 'Updated release notes');
-      expect(updateRequest.data['minimum_supported_build'], isNull);
+      expect(updateRequest.data['minimum_supported_build'], 400);
+      expect(updateRequest.data['grace_period_hours'], 168);
 
       final publishDraft = _resourcePageIcon(Icons.publish);
       await _pumpUntilFinder(tester, publishDraft);
