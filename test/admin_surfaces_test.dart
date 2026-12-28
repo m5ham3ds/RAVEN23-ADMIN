@@ -370,29 +370,31 @@ Future<void> _mountAtPhoneWidth(
 
 Future<void> _scrollResourcePageTo(
   WidgetTester tester,
-  Finder target, {
-  int maxScrolls = 18,
-}) async {
+  Finder target,
+) async {
   final pageScroll = find.byKey(
     const ValueKey('admin-resource-page-scroll'),
   );
   expect(pageScroll, findsOneWidget);
 
-  for (var attempt = 0; attempt < maxScrolls; attempt++) {
-    if (target.hitTestable().evaluate().isNotEmpty) return;
-    final pageRect = tester.getRect(pageScroll);
-    final gestureOrigin = Offset(
-      pageRect.center.dx,
-      pageRect.top + pageRect.height * 0.55,
-    );
-    await tester.dragFrom(gestureOrigin, const Offset(0, -360));
-    await _pumpFrames(tester, frames: 3);
-  }
+  final scrollable = find.descendant(
+    of: pageScroll,
+    matching: find.byType(Scrollable),
+  );
+  expect(scrollable, findsOneWidget);
+  final position = tester.state<ScrollableState>(scrollable).position;
 
-  if (target.evaluate().isNotEmpty) {
-    await tester.ensureVisible(target);
+  // Resource pages use an eager ListView(children: [...]), so all result
+  // cards are present once their FutureBuilder has completed. Move the page
+  // to its end, then reveal the specific action rather than dragging on top
+  // of interactive fields/cards that may intercept gesture hit testing.
+  if (position.hasContentDimensions && position.maxScrollExtent > 0) {
+    position.jumpTo(position.maxScrollExtent);
     await _pumpFrames(tester, frames: 3);
   }
+  expect(target, findsOneWidget);
+  await tester.ensureVisible(target);
+  await _pumpFrames(tester, frames: 3);
   expect(
     target.hitTestable(),
     findsOneWidget,
