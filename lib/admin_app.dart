@@ -2618,12 +2618,19 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
             backgroundColor: _raised,
             child: Icon(Icons.circle, size: 10, color: _accent),
           ),
-          title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
-          subtitle: Text(subtitle, maxLines: 3, overflow: TextOverflow.ellipsis),
+          title: InkWell(
+            onTap: () => widget.endpoint == 'admin/users'
+                ? _showUserDetails(context, item)
+                : _showRecordDetails(context, item),
+            child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
+          ),
+          subtitle: InkWell(
+            onTap: () => widget.endpoint == 'admin/users'
+                ? _showUserDetails(context, item)
+                : _showRecordDetails(context, item),
+            child: Text(subtitle, maxLines: 3, overflow: TextOverflow.ellipsis),
+          ),
           trailing: trailing,
-          onTap: () => widget.endpoint == 'admin/users'
-              ? _showUserDetails(context, item)
-              : _showRecordDetails(context, item),
         ),
       ),
     );
@@ -2807,9 +2814,12 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                   item['role']?.toString() != 'owner' &&
                   item['id']?.toString() != context.read<AdminAppController>().session?.id)
                 FilledButton.icon(
-                  onPressed: () {
+                  onPressed: () async {
+                    final sheetRoute = ModalRoute.of(sheetContext);
                     Navigator.of(sheetContext).pop();
-                    _editAdministratorPermissions(context, item);
+                    await sheetRoute?.completed;
+                    if (!context.mounted) return;
+                    await _editAdministratorPermissions(context, item);
                   },
                   icon: const Icon(Icons.tune),
                   label: Text(adminText(sheetContext, 'تعديل الصلاحيات', 'Edit permissions')),
@@ -3457,18 +3467,26 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
           backgroundColor: _raised,
           child: Icon(Icons.campaign_outlined, color: _accent),
         ),
-        title: Text(item['title']?.toString() ?? adminText(context, 'إعلان', 'Announcement')),
-        subtitle: Text(
-          [
-            item['category']?.toString() ?? '',
-            target == null || target.isEmpty
-                ? adminText(context, 'إعلان عام', 'Broadcast')
-                : target,
-            item['published_at']?.toString() ?? '',
-            item['body']?.toString() ?? '',
-          ].where((value) => value.isNotEmpty).join(' • '),
-          maxLines: 4,
-          overflow: TextOverflow.ellipsis,
+        title: InkWell(
+            child: Text(
+            item['title']?.toString() ??
+                adminText(context, 'إعلان', 'Announcement'),
+          ),
+        ),
+        subtitle: InkWell(
+          onTap: () => _showRecordDetails(context, item),
+          child: Text(
+            [
+              item['category']?.toString() ?? '',
+              target == null || target.isEmpty
+                  ? adminText(context, 'إعلان عام', 'Broadcast')
+                  : target,
+              item['published_at']?.toString() ?? '',
+              item['body']?.toString() ?? '',
+            ].where((value) => value.isNotEmpty).join(' • '),
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
         trailing: (canEdit || canDelete) && id.isNotEmpty
             ? Row(
