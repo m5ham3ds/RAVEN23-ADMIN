@@ -422,7 +422,8 @@ Future<void> _scrollResourcePageTo(
       'RESOURCE_ACTION_BEFORE target=${tester.getRect(target)} '
       'page=${tester.getRect(pageScroll)} '
       'offset=${position.pixels}/${position.maxScrollExtent} '
-      'snackBars=${find.byType(SnackBar).evaluate().length}',
+      'snackBars=${find.byType(SnackBar).evaluate().length} '
+      'hitTestable=${target.hitTestable().evaluate().length}',
     );
     await tester.ensureVisible(target);
     await _pumpFrames(tester, frames: 3);
