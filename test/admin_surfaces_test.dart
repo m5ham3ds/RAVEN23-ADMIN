@@ -556,7 +556,7 @@ void main() {
         'status': 'published',
         'published_at': '2026-12-27T10:00:00Z',
       });
-      await _mountAtPhoneWidth(tester, harness, height: 1200);
+      await _mountAtPhoneWidth(tester, harness, height: 1800);
       await _selectBottomDestination(tester, 'الإشعارات');
       expect(
         harness.adapter.requests.any(
@@ -669,7 +669,7 @@ void main() {
         'download_url': 'https://downloads.example.test/raven.apk',
         'release_notes': 'Original notes',
       });
-      await _mountAtPhoneWidth(tester, harness, height: 1200);
+      await _mountAtPhoneWidth(tester, harness, height: 1800);
       await _selectBottomDestination(tester, 'الإصدارات');
 
       final editDraft = find.byTooltip('تعديل المسودة');
@@ -717,6 +717,7 @@ void main() {
       expect(updateRequest.data['release_notes'], 'Updated release notes');
 
       final publishDraft = find.byTooltip('نشر الإصدار');
+      await _scrollPageUntilFinderBuilt(tester, publishDraft);
       await tester.ensureVisible(publishDraft);
       await tester.tap(publishDraft);
       await _pumpFrames(tester, frames: 4);
@@ -737,6 +738,7 @@ void main() {
       expect(harness.adapter.releases.single['status'], 'draft');
 
       final publishUpdated = find.byTooltip('نشر الإصدار');
+      await _scrollPageUntilFinderBuilt(tester, publishUpdated);
       await tester.ensureVisible(publishUpdated);
       await tester.tap(publishUpdated);
       await _pumpFrames(tester, frames: 4);
@@ -756,6 +758,7 @@ void main() {
       expect(harness.adapter.releases.single['status'], 'published');
 
       final blockRelease = find.byTooltip('حظر الإصدار');
+      await _scrollPageUntilFinderBuilt(tester, blockRelease);
       await tester.ensureVisible(blockRelease);
       await tester.tap(blockRelease);
       await _pumpFrames(tester, frames: 4);
@@ -775,6 +778,7 @@ void main() {
       expect(harness.adapter.releases.single['status'], 'blocked');
 
       final restoreRelease = find.byTooltip('استعادة الإصدار');
+      await _scrollPageUntilFinderBuilt(tester, restoreRelease);
       await tester.ensureVisible(restoreRelease);
       await tester.tap(restoreRelease);
       await _pumpFrames(tester, frames: 4);
@@ -812,7 +816,7 @@ void main() {
         'status': 'active',
         'permissions': ['dashboard.read'],
       });
-      await _mountAtPhoneWidth(tester, harness, height: 1200);
+      await _mountAtPhoneWidth(tester, harness, height: 1800);
 
       await tester.tap(find.byTooltip('القائمة الجانبية'));
       await _pumpFrames(tester, frames: 6);
