@@ -414,8 +414,13 @@ class AdminAppController extends ChangeNotifier {
     required this.backendConfigured,
     required this.apiClient,
     required this.authRepository,
+    bool restoreSessionOnCreate = true,
   }) {
-    unawaited(restoreSession());
+    if (restoreSessionOnCreate) {
+      unawaited(restoreSession());
+    } else {
+      isRestoring = false;
+    }
   }
 
   final bool backendConfigured;
