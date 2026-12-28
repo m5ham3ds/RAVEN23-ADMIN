@@ -334,3 +334,6 @@ Only `RAVEN23-ADMIN` was changed. The main `RAVEN23` app and `RAVEN23-BACKEND` w
 ### Backend current-main revalidation — 27 December 2026
 
 After Phase24, the Backend mainline advanced to `a94eefb1ccaf70022717a7954d8fb1e0cf76d372`. Its current tree was revalidated: Docker (32/32) plus trusted signer (17/17), Security (12/12), Authentication (12/12), and Pint (7/7) all succeeded on that same SHA. Docker reported 289 SQLite feature tests / 3,006 assertions, 45 PostgreSQL auth/media tests / 773 assertions (two optional skips), 188 secondary SQLite tests / 2,070 assertions, and S3Mock 2 / 13 assertions. Backup/restore, PostgreSQL migration rehearsal, and isolated rollback passed; the trusted release bundle and attestations were uploaded. The formatting issues found during this follow-up were corrected; no authorization behavior was changed and no production deployment was performed. See the [Phase25 report](PHASE-25-ADMIN-CLIENT-OPERATION-CONTRACT-TESTS-2026-12-27.md) for the exact CI runs and artifact links.
+
+
+- Phase 29 — global device list, block and restore UI: source repaired from the last green CI baseline and wired to Backend Phase 21; CI acceptance pending.
