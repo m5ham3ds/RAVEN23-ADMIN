@@ -301,10 +301,8 @@ class _SurfaceHarness {
       backendConfigured: true,
       apiClient: client,
       authRepository: null,
+      restoreSessionOnCreate: false,
     );
-
-    await controller.restoreSession();
-    controller.isRestoring = false;
     controller.session = const AdminSession(
       id: 'surface-owner',
       displayName: 'Surface Test Owner',
