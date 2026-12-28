@@ -121,6 +121,16 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
       return {
         'success': true,
         'data': {
+          'summary': {
+            'pending': 0,
+            'processing': 0,
+            'sent': 0,
+            'failed': 0,
+            'fcm_subscriptions': 0,
+            'onesignal_subscriptions': 0,
+          },
+          'push_delivery_enabled': false,
+          'push_provider': 'none',
           'items': <dynamic>[],
           'announcements': announcements,
         },
@@ -329,11 +339,26 @@ Future<void> _mountAtPhoneWidth(
   WidgetTester tester,
   _SurfaceHarness harness, {
   double width = 320,
+  double height = 800,
 }) async {
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = Size(width, 800);
+  tester.view.physicalSize = Size(width, height);
   await tester.pumpWidget(RavenAdminApp(controller: harness.controller));
   await _pumpFrames(tester);
+}
+
+Future<void> _scrollPageUntilFinderBuilt(
+  WidgetTester tester,
+  Finder finder, {
+  int maxAttempts = 5,
+}) async {
+  final pageList = find.byType(ListView).first;
+  for (var attempt = 0;
+      attempt < maxAttempts && finder.evaluate().isEmpty;
+      attempt++) {
+    await tester.drag(pageList, const Offset(0, -420));
+    await _pumpFrames(tester, frames: 5);
+  }
 }
 
 Future<void> _selectBottomDestination(
@@ -524,17 +549,26 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       harness.adapter.announcements.add({
-        'id': 9,
+        'id': '00000000-0000-4000-8000-000000000009',
         'title': 'Old announcement',
         'body': 'Old announcement body',
         'category': 'info',
         'status': 'published',
         'published_at': '2026-12-27T10:00:00Z',
       });
-      await _mountAtPhoneWidth(tester, harness);
+      await _mountAtPhoneWidth(tester, harness, height: 1200);
       await _selectBottomDestination(tester, 'الإشعارات');
+      expect(
+        harness.adapter.requests.any(
+          (request) =>
+              request.method == 'GET' && request.path == 'admin/notifications',
+        ),
+        isTrue,
+      );
+      expect(harness.adapter.announcements, hasLength(1));
 
       final edit = find.byTooltip('تعديل الإعلان');
+      await _scrollPageUntilFinderBuilt(tester, edit);
       expect(edit, findsOneWidget);
       await tester.ensureVisible(edit);
       await tester.tap(edit);
@@ -564,7 +598,7 @@ void main() {
       final updateRequest = harness.adapter.requests.lastWhere(
         (request) =>
             request.method == 'PATCH' &&
-            request.path == 'admin/notifications/announcements/9',
+            request.path == 'admin/notifications/announcements/00000000-0000-4000-8000-000000000009',
       );
       expect(updateRequest.data['title'], 'Updated announcement');
       expect(updateRequest.data['body'], 'Updated announcement body');
@@ -587,7 +621,7 @@ void main() {
         harness.adapter.requests.where(
           (request) =>
               request.method == 'DELETE' &&
-              request.path == 'admin/notifications/announcements/9',
+              request.path == 'admin/notifications/announcements/00000000-0000-4000-8000-000000000009',
         ),
         isEmpty,
       );
@@ -607,7 +641,7 @@ void main() {
         harness.adapter.requests.any(
           (request) =>
               request.method == 'DELETE' &&
-              request.path == 'admin/notifications/announcements/9',
+              request.path == 'admin/notifications/announcements/00000000-0000-4000-8000-000000000009',
         ),
         isTrue,
       );
@@ -635,7 +669,7 @@ void main() {
         'download_url': 'https://downloads.example.test/raven.apk',
         'release_notes': 'Original notes',
       });
-      await _mountAtPhoneWidth(tester, harness);
+      await _mountAtPhoneWidth(tester, harness, height: 1200);
       await _selectBottomDestination(tester, 'الإصدارات');
 
       final editDraft = find.byTooltip('تعديل المسودة');
@@ -654,17 +688,12 @@ void main() {
       final minimumBuildField = draftFields.at(2);
       final downloadUrlField = draftFields.at(3);
       final releaseNotesField = draftFields.at(4);
-      await tester.ensureVisible(versionField);
       await tester.enterText(versionField, '1.1.0');
-      await tester.ensureVisible(buildField);
       await tester.enterText(buildField, '110');
-      await tester.ensureVisible(minimumBuildField);
-      await tester.ensureVisible(downloadUrlField);
       await tester.enterText(
         downloadUrlField,
         'https://downloads.example.test/raven-1.1.0.apk',
       );
-      await tester.ensureVisible(releaseNotesField);
       await tester.enterText(releaseNotesField, 'Updated release notes');
       tester.testTextInput.hide();
       await _pumpFrames(tester, frames: 5);
@@ -782,7 +811,7 @@ void main() {
         'status': 'active',
         'permissions': ['dashboard.read'],
       });
-      await _mountAtPhoneWidth(tester, harness);
+      await _mountAtPhoneWidth(tester, harness, height: 1200);
 
       await tester.tap(find.byTooltip('القائمة الجانبية'));
       await _pumpFrames(tester, frames: 6);
@@ -821,8 +850,10 @@ void main() {
       expect(harness.adapter.administrators.single['permissions'], contains('users.read'));
 
       final revoke = find.byTooltip('إلغاء الصلاحية');
+      await _scrollPageUntilFinderBuilt(tester, revoke);
       expect(revoke, findsOneWidget);
       await tester.ensureVisible(revoke);
+      await _pumpFrames(tester, frames: 3);
       await tester.tap(revoke);
       await _pumpFrames(tester, frames: 4);
       expect(find.text('إلغاء صلاحية المشرف؟'), findsOneWidget);
@@ -842,7 +873,9 @@ void main() {
       expect(harness.adapter.administrators, hasLength(1));
 
       final revokeAgain = find.byTooltip('إلغاء الصلاحية');
+      await _scrollPageUntilFinderBuilt(tester, revokeAgain);
       await tester.ensureVisible(revokeAgain);
+      await _pumpFrames(tester, frames: 3);
       await tester.tap(revokeAgain);
       await _pumpFrames(tester, frames: 4);
       await tester.tap(find.descendant(
