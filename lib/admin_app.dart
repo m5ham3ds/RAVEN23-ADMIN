@@ -157,7 +157,23 @@ class AdminApiClient {
   Future<dynamic> _request(String method, String path,
       {Object? data, Map<String, dynamic>? queryParameters}) async {
     final safePath = validateAdminPath(path);
+    final traceReleaseList = safePath == 'admin/releases';
+    assert(() {
+      if (traceReleaseList) {
+        debugPrint('ADMIN_API_START method=$method path=$safePath');
+      }
+      return true;
+    }());
     final token = await _tokenStore.read();
+    assert(() {
+      if (traceReleaseList) {
+        debugPrint(
+          'ADMIN_API_TOKEN method=$method path=$safePath '
+          'present=${token != null && token.isNotEmpty}',
+        );
+      }
+      return true;
+    }());
     final headers = <String, dynamic>{
       if (token != null && token.isNotEmpty)
         'Authorization': 'Bearer $token',
@@ -170,6 +186,16 @@ class AdminApiClient {
         queryParameters: queryParameters,
         options: Options(method: method, headers: headers),
       );
+      assert(() {
+        if (traceReleaseList) {
+          debugPrint(
+            'ADMIN_API_DONE method=$method path=$safePath '
+            'status=${response.statusCode} '
+            'dataType=${response.data.runtimeType}',
+          );
+        }
+        return true;
+      }());
       return response.data;
     } on DioException catch (error) {
       final status = error.response?.statusCode;
