@@ -906,15 +906,16 @@ void main() {
       );
       expect(harness.adapter.releases.single['status'], 'blocked');
 
-      final restoreRelease = _resourcePageIcon(Icons.restore);
-      await _pumpUntilFinder(tester, restoreRelease);
-
-      // The successful block action leaves a SnackBar over the page. Dismiss
-      // current and queued feedback before testing the next card action.
+      // Clear current and queued success feedback before waiting for the
+      // refreshed blocked-release card. Waiting first can observe a transient
+      // restore action while the route is still rebuilding after the POST.
       tester
           .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
           .clearSnackBars();
       await _pumpFrames(tester, frames: 5);
+
+      final restoreRelease = _resourcePageIcon(Icons.restore);
+      await _pumpUntilFinder(tester, restoreRelease);
       await _scrollResourcePageTo(tester, restoreRelease);
       await tester.tap(restoreRelease);
       await _pumpFrames(tester, frames: 4);
