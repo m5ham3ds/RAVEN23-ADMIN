@@ -814,6 +814,8 @@ class AdminAppController extends ChangeNotifier {
   Future<void> createRelease({
     required String version,
     required int buildNumber,
+    int? minimumSupportedBuild,
+    int gracePeriodHours = 168,
     required String downloadUrl,
     required String releaseNotes,
     required bool forceUpdate,
@@ -832,6 +834,8 @@ class AdminAppController extends ChangeNotifier {
         'channel': 'stable',
         'version': version.trim(),
         'build_number': buildNumber,
+        'minimum_supported_build': minimumSupportedBuild,
+        'grace_period_hours': gracePeriodHours,
         'download_url': downloadUrl.trim(),
         'release_notes': releaseNotes.trim(),
         'force_update': forceUpdate,
@@ -846,6 +850,7 @@ class AdminAppController extends ChangeNotifier {
     required String version,
     required int buildNumber,
     int? minimumSupportedBuild,
+    int gracePeriodHours = 168,
     required String downloadUrl,
     required String releaseNotes,
     required bool forceUpdate,
@@ -854,7 +859,9 @@ class AdminAppController extends ChangeNotifier {
       throw const AdminApiException('Release edit permission is required.');
     }
     if (releaseId.trim().isEmpty || buildNumber < 1 ||
-        (minimumSupportedBuild != null && minimumSupportedBuild > buildNumber)) {
+        gracePeriodHours < 0 || gracePeriodHours > 2160 ||
+        (minimumSupportedBuild != null &&
+            (minimumSupportedBuild < 1 || minimumSupportedBuild > buildNumber))) {
       throw const AdminApiException('Invalid release metadata.');
     }
     final uri = Uri.tryParse(downloadUrl.trim());
@@ -873,6 +880,7 @@ class AdminAppController extends ChangeNotifier {
         'version': version.trim(),
         'build_number': buildNumber,
         'minimum_supported_build': minimumSupportedBuild,
+        'grace_period_hours': gracePeriodHours,
         'download_url': downloadUrl.trim(),
         'release_notes': releaseNotes.trim(),
         'force_update': forceUpdate,
@@ -2199,6 +2207,8 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _releaseVersion = TextEditingController();
   final TextEditingController _releaseBuild = TextEditingController();
+  final TextEditingController _releaseMinimumBuild = TextEditingController();
+  final TextEditingController _releaseGraceHours = TextEditingController(text: '168');
   final TextEditingController _releaseUrl = TextEditingController();
   final TextEditingController _releaseNotes = TextEditingController();
   final Set<String> _administratorPermissions = {'dashboard.read'};
@@ -2241,6 +2251,8 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     _searchController.dispose();
     _releaseVersion.dispose();
     _releaseBuild.dispose();
+    _releaseMinimumBuild.dispose();
+    _releaseGraceHours.dispose();
     _releaseUrl.dispose();
     _releaseNotes.dispose();
     super.dispose();
@@ -2490,6 +2502,25 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
             ),
             const SizedBox(height: 12),
             TextField(
+              controller: _releaseMinimumBuild,
+              enabled: !_creatingRelease,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: adminText(context, 'أقل بناء مدعوم (اختياري)', 'Minimum supported build (optional)'),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _releaseGraceHours,
+              enabled: !_creatingRelease,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: adminText(context, 'مهلة التحديث الإجباري بالساعات', 'Grace period before mandatory update (hours)'),
+                helperText: adminText(context, '168 = سبعة أيام، 72 = ثلاثة أيام، 0 = فوري عند النشر.', '168 = 7 days, 72 = 3 days, 0 = immediate on publish.'),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
               controller: _releaseUrl,
               enabled: !_creatingRelease,
               keyboardType: TextInputType.url,
@@ -2544,6 +2575,10 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     AdminAppController state,
   ) async {
     final buildNumber = int.tryParse(_releaseBuild.text.trim());
+    final minimumText = _releaseMinimumBuild.text.trim();
+    final minimumBuild = minimumText.isEmpty ? null : int.tryParse(minimumText);
+    final graceText = _releaseGraceHours.text.trim();
+    final graceHours = graceText.isEmpty ? 168 : int.tryParse(graceText);
     final downloadUri = Uri.tryParse(_releaseUrl.text.trim());
     final secureDownloadUrl = downloadUri != null &&
         downloadUri.scheme == 'https' &&
@@ -2552,6 +2587,11 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     if (_releaseVersion.text.trim().isEmpty ||
         buildNumber == null ||
         buildNumber < 1 ||
+        (minimumText.isNotEmpty &&
+            (minimumBuild == null || minimumBuild < 1 || minimumBuild > buildNumber)) ||
+        graceHours == null ||
+        graceHours < 0 ||
+        graceHours > 2160 ||
         !secureDownloadUrl) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -2578,12 +2618,16 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       await state.createRelease(
         version: _releaseVersion.text,
         buildNumber: buildNumber,
+        minimumSupportedBuild: minimumBuild,
+        gracePeriodHours: graceHours,
         downloadUrl: _releaseUrl.text,
         releaseNotes: _releaseNotes.text,
         forceUpdate: _forceUpdate,
       );
       _releaseVersion.clear();
       _releaseBuild.clear();
+      _releaseMinimumBuild.clear();
+      _releaseGraceHours.text = '168';
       _releaseUrl.clear();
       _releaseNotes.clear();
       _forceUpdate = false;
@@ -3032,6 +3076,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     final version = TextEditingController(text: item['version']?.toString() ?? '');
     final build = TextEditingController(text: item['build_number']?.toString() ?? '');
     final minimum = TextEditingController(text: item['minimum_supported_build']?.toString() ?? '');
+    final graceHours = TextEditingController(text: (item['grace_period_hours'] ?? 168).toString());
     final url = TextEditingController(text: item['download_url']?.toString() ?? '');
     final notes = TextEditingController(text: item['release_notes']?.toString() ?? '');
     String platform = item['platform']?.toString() ?? 'android';
@@ -3042,8 +3087,10 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       final minimumBuild = minimum.text.trim().isEmpty
           ? null
           : int.tryParse(minimum.text.trim());
+      final grace = int.tryParse(graceHours.text.trim());
       final uri = Uri.tryParse(url.text.trim());
       return version.text.trim().isNotEmpty &&
+          grace != null && grace >= 0 && grace <= 2160 &&
           buildNumber != null &&
           buildNumber > 0 &&
           (minimum.text.trim().isEmpty ||
@@ -3094,6 +3141,8 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                   const SizedBox(height: 12),
                   TextField(controller: minimum, onChanged: (_) => setDialogState(() {}), keyboardType: TextInputType.number, decoration: InputDecoration(labelText: adminText(dialogContext, 'أقل بناء مدعوم (اختياري)', 'Minimum supported build (optional)'))),
                   const SizedBox(height: 12),
+                  TextField(controller: graceHours, onChanged: (_) => setDialogState(() {}), keyboardType: TextInputType.number, decoration: InputDecoration(labelText: adminText(dialogContext, 'مهلة التحديث الإجباري بالساعات', 'Grace period before mandatory update (hours)'), helperText: '0–2160')),
+                  const SizedBox(height: 12),
                   TextField(controller: url, onChanged: (_) => setDialogState(() {}), keyboardType: TextInputType.url, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: adminText(dialogContext, 'رابط التنزيل HTTPS', 'HTTPS download URL'))),
                   const SizedBox(height: 12),
                   TextField(controller: notes, onChanged: (_) => setDialogState(() {}), minLines: 2, maxLines: 5, decoration: InputDecoration(labelText: adminText(dialogContext, 'ملاحظات الإصدار', 'Release notes'))),
@@ -3126,6 +3175,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                         'version': version.text.trim(),
                         'build_number': buildNumber,
                         'minimum_supported_build': minimumBuild,
+                        'grace_period_hours': int.parse(graceHours.text.trim()),
                         'download_url': url.text.trim(),
                         'release_notes': notes.text,
                         'force_update': forceUpdate,
@@ -3141,6 +3191,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     version.dispose();
     build.dispose();
     minimum.dispose();
+    graceHours.dispose();
     url.dispose();
     notes.dispose();
     if (result == null || !mounted) return;
@@ -3152,6 +3203,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         version: result['version'] as String,
         buildNumber: result['build_number'] as int,
         minimumSupportedBuild: result['minimum_supported_build'] as int?,
+        gracePeriodHours: result['grace_period_hours'] as int,
         downloadUrl: result['download_url'] as String,
         releaseNotes: result['release_notes'] as String,
         forceUpdate: result['force_update'] as bool,

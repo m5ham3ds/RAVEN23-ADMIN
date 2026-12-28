@@ -601,6 +601,8 @@ void main() {
       );
       expect(request.data['version'], '2.4.0');
       expect(request.data['build_number'], 240);
+      expect(request.data['minimum_supported_build'], isNull);
+      expect(request.data['grace_period_hours'], 168);
       expect(
         request.data['download_url'],
         'https://downloads.example.test/raven23-2.4.0.apk',

@@ -101,6 +101,8 @@ An old application build can be denied online API access by a server-enforced mi
 
 ## Phase status
 
+- Phase 28 — release grace-period/minimum-build creation and draft-edit controls: implementation recorded; CI acceptance pending.
+
 - Phase 00 repository audit: completed read-only.
 - Phase 01 Flutter foundation: source and CI scaffold prepared; CI acceptance pending.
 - Backend identity/API implementation: owner-approved and implemented in Phase19; CI and live deployment gates are tracked separately.

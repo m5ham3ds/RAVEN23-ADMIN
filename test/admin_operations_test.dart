@@ -487,6 +487,7 @@ void main() {
           version: '2.4.1',
           buildNumber: 241,
           minimumSupportedBuild: 242,
+          gracePeriodHours: 72,
           downloadUrl: 'http://downloads.example.test/raven23.apk',
           releaseNotes: 'Release',
           forceUpdate: false,
