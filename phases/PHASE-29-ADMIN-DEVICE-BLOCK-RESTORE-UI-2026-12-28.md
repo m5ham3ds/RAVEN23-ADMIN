@@ -21,3 +21,8 @@ The previous source commit failed Flutter formatting because the earlier file-ed
 ## Acceptance
 
 The existing widget test exercises the complete list → block with reason → restore interaction using a deterministic adapter. CI must pass formatting, analysis, unit/widget tests and the ARM64 release APK build before this phase is closed.
+
+
+## CI repair — 28 December 2026
+
+The first repaired-source run passed source formatting and reached Flutter analysis. Analysis found five `prefer_interpolation_to_compose_strings` infos in the new device title/subtitle. Replaced all concatenations with interpolation before rerunning the full CI; unit tests and APK build were skipped on that run because analysis is a required gate.

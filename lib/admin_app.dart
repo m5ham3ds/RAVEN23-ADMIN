@@ -2781,10 +2781,16 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
           : editButton ?? statusButton;
     }
 
+    final deviceName = item['device_name']?.toString().trim() ?? '';
+    final deviceIdentifier = item['device_id']?.toString() ?? '';
+    final deviceStatus = item['access_status']?.toString() == 'blocked'
+        ? adminText(context, 'محظور', 'Blocked')
+        : adminText(context, 'نشط', 'Active');
+    final devicePlatform = item['platform']?.toString() ?? '';
+    final linkedAccounts = item['linked_accounts']?.toString() ?? '0';
+    final lastSeen = item['last_seen_at']?.toString() ?? '';
     final title = widget.endpoint == 'admin/devices'
-        ? ((item['device_name']?.toString().trim().isNotEmpty == true)
-            ? item['device_name'].toString() + ' • ' + (item['device_id'] ?? '').toString()
-            : (item['device_id'] ?? 'Device').toString())
+        ? '${deviceName.isNotEmpty ? deviceName : 'Device'} • $deviceIdentifier'
         : widget.endpoint == 'admin/users'
         ? (item['name']?.toString().isNotEmpty == true
             ? '${item['name']}  •  ${item['email'] ?? ''}'
@@ -2803,13 +2809,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                     'id',
                   ]);
     final subtitle = widget.endpoint == 'admin/devices'
-        ? ((item['access_status']?.toString() == 'blocked')
-                ? adminText(context, 'محظور', 'Blocked')
-                : adminText(context, 'نشط', 'Active')) +
-            ' • ' + (item['platform']?.toString() ?? '') +
-            ' • ' + adminText(context, 'الحسابات المرتبطة', 'linked accounts') +
-            ': ' + (item['linked_accounts']?.toString() ?? '0') +
-            ' • ' + (item['last_seen_at']?.toString() ?? '')
+        ? '$deviceStatus • $devicePlatform • ${adminText(context, 'الحسابات المرتبطة', 'linked accounts')}: $linkedAccounts • $lastSeen'
         : widget.endpoint == 'admin/users'
         ? '${item['status'] ?? ''}  •  ${item['provider'] ?? ''}  •  ${adminText(context, 'الأجهزة', 'devices')}: ${item['devices_count'] ?? 0}'
         : widget.endpoint == 'admin/notifications'
