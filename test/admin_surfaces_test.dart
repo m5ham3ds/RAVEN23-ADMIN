@@ -578,7 +578,7 @@ void main() {
         isTrue,
       );
       expect(harness.adapter.announcements, hasLength(1));
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester, frames: 8);
       expect(find.text('إعلانات صندوق RAVEN23 الداخلي'), findsOneWidget);
       expect(find.text('Old announcement'), findsOneWidget);
 
@@ -699,7 +699,7 @@ void main() {
       expect(releaseData['items'], hasLength(1));
       await _mountAtPhoneWidth(tester, harness, height: 800);
       await _selectBottomDestination(tester, 'الإصدارات');
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester, frames: 8);
       expect(find.text('1.0.0'), findsOneWidget);
 
       final editDraft = find.byTooltip('تعديل المسودة');
@@ -896,7 +896,7 @@ void main() {
         of: find.byType(AlertDialog),
         matching: find.text('رجوع'),
       ));
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester, frames: 8);
       expect(
         harness.adapter.requests.where(
           (request) =>
