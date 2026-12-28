@@ -2954,6 +2954,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: platform,
                     decoration: InputDecoration(labelText: adminText(dialogContext, 'المنصة', 'Platform')),
                     items: const [
@@ -2964,6 +2965,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: channel,
                     decoration: InputDecoration(labelText: adminText(dialogContext, 'قناة الإصدار', 'Release channel')),
                     items: [
