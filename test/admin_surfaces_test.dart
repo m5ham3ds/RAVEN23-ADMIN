@@ -368,6 +368,23 @@ Future<void> _mountAtPhoneWidth(
 
 
 
+Future<void> _pumpUntilFinder(
+  WidgetTester tester,
+  Finder finder, {
+  int maxFrames = 40,
+}) async {
+  for (var frame = 0;
+      frame < maxFrames && finder.evaluate().isEmpty;
+      frame++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  expect(
+    finder,
+    findsOneWidget,
+    reason: 'The refreshed UI must render the requested action before it is used.',
+  );
+}
+
 Future<void> _scrollResourcePageTo(
   WidgetTester tester,
   Finder target, {
@@ -883,13 +900,15 @@ void main() {
       );
       expect(harness.adapter.releases.single['status'], 'blocked');
 
+      final restoreRelease = find.byIcon(Icons.restore);
+      await _pumpUntilFinder(tester, restoreRelease);
+
       // The successful block action leaves a SnackBar over the page. Dismiss
       // current and queued feedback before testing the next card action.
       tester
           .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
           .clearSnackBars();
       await _pumpFrames(tester, frames: 5);
-      final restoreRelease = find.byIcon(Icons.restore);
       await _scrollResourcePageTo(tester, restoreRelease);
       await tester.tap(restoreRelease);
       await _pumpFrames(tester, frames: 4);
