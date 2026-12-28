@@ -2546,6 +2546,19 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
   Widget _recordCard(BuildContext context, Map<dynamic, dynamic> item) {
     Widget? trailing;
     final controller = context.read<AdminAppController>();
+    assert(() {
+      if (widget.endpoint == 'admin/releases' ||
+          widget.endpoint == 'admin/administrators') {
+        debugPrint(
+          'ADMIN_CARD endpoint=${widget.endpoint} id=${item['id']} '
+          'status=${item['status']} role=${item['role']} '
+          'publish=${controller.can('releases.publish')} '
+          'editPermissions=${controller.can('admins.update_permissions')} '
+          'revoke=${controller.can('admins.revoke')}',
+        );
+      }
+      return true;
+    }());
     if (widget.endpoint == 'admin/administrators') {
       final membershipId = item['id']?.toString() ?? '';
       final isDelegatedMembership = membershipId.isNotEmpty &&
@@ -3286,6 +3299,17 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     final announcements = root != null && root['announcements'] is List
         ? List<dynamic>.from(root['announcements'] as List)
         : <dynamic>[];
+    assert(() {
+      debugPrint(
+        'ADMIN_RENDER endpoint=${widget.endpoint} rawType=${raw.runtimeType} '
+        'rawKeys=${raw is Map ? raw.keys.toList() : '-'} '
+        'rootType=${root.runtimeType} '
+        'rootKeys=${root?.keys.toList() ?? '-'} '
+        'announcements=${announcements.length} '
+        'itemsType=${root?['items']?.runtimeType}',
+      );
+      return true;
+    }());
     final runtimeSettings = root != null && root['settings'] is Map
         ? Map<String, dynamic>.from(root['settings'] as Map)
         : null;
