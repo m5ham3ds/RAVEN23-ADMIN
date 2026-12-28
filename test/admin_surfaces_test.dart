@@ -544,8 +544,29 @@ void main() {
       final reason = _textFieldWithLabel('سبب الحظر');
       expect(reason, findsOneWidget);
       await tester.enterText(reason, 'Repeated abuse reports');
-      await tester.tap(find.text('تأكيد الحظر'));
-      await _pumpFrames(tester);
+      expect(
+        tester.widget<TextField>(reason).controller?.text,
+        'Repeated abuse reports',
+      );
+      final confirmBlock = find.text('تأكيد الحظر');
+      await tester.ensureVisible(confirmBlock);
+      final confirmButton = find.ancestor(
+        of: confirmBlock,
+        matching: find.byType(FilledButton),
+      );
+      expect(confirmButton, findsOneWidget);
+      expect(tester.widget<FilledButton>(confirmButton).onPressed, isNotNull);
+      await tester.tap(confirmBlock);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        harness.adapter.requests.any(
+          (request) => request.method == 'POST' &&
+              request.path == 'admin/devices/$deviceId/block',
+        ),
+        isTrue,
+        reason: 'Confirming the reasoned block must call the ADMIN API.',
+      );
       final blockRequest = harness.adapter.requests.lastWhere(
         (request) => request.method == 'POST' &&
             request.path == 'admin/devices/$deviceId/block',

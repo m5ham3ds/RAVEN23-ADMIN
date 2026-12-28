@@ -26,3 +26,8 @@ The existing widget test exercises the complete list → block with reason → r
 ## CI repair — 28 December 2026
 
 The first repaired-source run passed source formatting and reached Flutter analysis. Analysis found five `prefer_interpolation_to_compose_strings` infos in the new device title/subtitle. Replaced all concatenations with interpolation before rerunning the full CI; unit tests and APK build were skipped on that run because analysis is a required gate.
+
+
+## CI failure repair — confirmation button visibility
+
+The current Android CI passed format and Flutter analysis, then the device widget test failed because no block POST had been recorded after a tap on the confirmation label in a 320 px layout. The test now asserts the entered reason, verifies the `FilledButton` is enabled, scrolls the button into view, waits for the dialog route to close, and then verifies the recorded POST and payload. This catches a real narrow-screen interaction regression rather than assuming the tap was delivered.
