@@ -368,6 +368,11 @@ Future<void> _mountAtPhoneWidth(
 
 
 
+Finder _resourcePageIcon(IconData icon) => find.descendant(
+      of: find.byKey(const ValueKey('admin-resource-page-scroll')),
+      matching: find.byIcon(icon),
+    );
+
 Future<void> _pumpUntilFinder(
   WidgetTester tester,
   Finder finder, {
@@ -678,7 +683,7 @@ void main() {
       debugPrint('NOTIFICATION_RESPONSE: ${jsonEncode(notificationEnvelope)}');
       expect(find.text('Old announcement'), findsOneWidget);
 
-      final edit = find.byIcon(Icons.edit_outlined);
+      final edit = _resourcePageIcon(Icons.edit_outlined);
       await _scrollResourcePageTo(tester, edit);
       await tester.tap(edit);
       await _pumpFrames(tester, frames: 6);
@@ -714,7 +719,7 @@ void main() {
       expect(updateRequest.data['category'], 'info');
       expect(harness.adapter.announcements.single['title'], 'Updated announcement');
 
-      final delete = find.byIcon(Icons.delete_outline);
+      final delete = _resourcePageIcon(Icons.delete_outline);
       await _scrollResourcePageTo(tester, delete);
       await tester.tap(delete);
       await _pumpFrames(tester, frames: 4);
@@ -735,7 +740,7 @@ void main() {
       );
       expect(harness.adapter.announcements, hasLength(1));
 
-      final deleteAgain = find.byIcon(Icons.delete_outline);
+      final deleteAgain = _resourcePageIcon(Icons.delete_outline);
       await _scrollResourcePageTo(tester, deleteAgain);
       await tester.tap(deleteAgain);
       await _pumpFrames(tester, frames: 4);
@@ -793,7 +798,7 @@ void main() {
           Map<String, dynamic>.from(releaseEnvelope['data'] as Map);
       expect(releaseData['items'], hasLength(1));
       expect(harness.adapter.releases.single['status'], 'draft');
-      final editDraft = find.byIcon(Icons.edit_outlined);
+      final editDraft = _resourcePageIcon(Icons.edit_outlined);
       await _scrollResourcePageTo(tester, editDraft);
       await tester.tap(editDraft);
       await _pumpFrames(tester, frames: 4);
@@ -842,7 +847,7 @@ void main() {
       expect(updateRequest.data['release_notes'], 'Updated release notes');
       expect(updateRequest.data['minimum_supported_build'], isNull);
 
-      final publishDraft = find.byIcon(Icons.publish);
+      final publishDraft = _resourcePageIcon(Icons.publish);
       await _scrollResourcePageTo(tester, publishDraft);
       await tester.tap(publishDraft);
       await _pumpFrames(tester, frames: 4);
@@ -862,7 +867,7 @@ void main() {
       );
       expect(harness.adapter.releases.single['status'], 'draft');
 
-      final publishUpdated = find.byIcon(Icons.publish);
+      final publishUpdated = _resourcePageIcon(Icons.publish);
       await _scrollResourcePageTo(tester, publishUpdated);
       await tester.tap(publishUpdated);
       await _pumpFrames(tester, frames: 4);
@@ -881,7 +886,7 @@ void main() {
       );
       expect(harness.adapter.releases.single['status'], 'published');
 
-      final blockRelease = find.byIcon(Icons.block);
+      final blockRelease = _resourcePageIcon(Icons.block);
       await _scrollResourcePageTo(tester, blockRelease);
       await tester.tap(blockRelease);
       await _pumpFrames(tester, frames: 4);
@@ -900,7 +905,7 @@ void main() {
       );
       expect(harness.adapter.releases.single['status'], 'blocked');
 
-      final restoreRelease = find.byIcon(Icons.restore);
+      final restoreRelease = _resourcePageIcon(Icons.restore);
       await _pumpUntilFinder(tester, restoreRelease);
 
       // The successful block action leaves a SnackBar over the page. Dismiss
@@ -955,7 +960,7 @@ void main() {
       await _pumpFrames(tester);
       expect(find.text('Delegated Admin'), findsOneWidget);
 
-      final editPermissions = find.byIcon(Icons.tune);
+      final editPermissions = _resourcePageIcon(Icons.tune);
       await _scrollResourcePageTo(tester, editPermissions);
       expect(editPermissions.hitTestable(), findsOneWidget);
       await tester.tap(editPermissions);
@@ -984,7 +989,7 @@ void main() {
       expect(savedPermissions, contains('users.read'));
       expect(harness.adapter.administrators.single['permissions'], contains('users.read'));
 
-      final revoke = find.byIcon(Icons.person_remove_alt_1_outlined);
+      final revoke = _resourcePageIcon(Icons.person_remove_alt_1_outlined);
       await _scrollResourcePageTo(tester, revoke);
       await tester.tap(revoke);
       await _pumpFrames(tester, frames: 4);
@@ -1004,7 +1009,7 @@ void main() {
       );
       expect(harness.adapter.administrators, hasLength(1));
 
-      final revokeAgain = find.byIcon(Icons.person_remove_alt_1_outlined);
+      final revokeAgain = _resourcePageIcon(Icons.person_remove_alt_1_outlined);
       await _scrollResourcePageTo(tester, revokeAgain);
       await tester.tap(revokeAgain);
       await _pumpFrames(tester, frames: 4);
