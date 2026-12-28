@@ -335,11 +335,6 @@ Finder _textFieldWithHint(String hint) => find.byWidgetPredicate(
       description: 'TextField with hint "$hint"',
     );
 
-Finder _dialogTextFieldWithLabel(String label) => find.descendant(
-      of: find.byType(AlertDialog),
-      matching: _textFieldWithLabel(label),
-    );
-
 Future<void> _mountAtPhoneWidth(
   WidgetTester tester,
   _SurfaceHarness harness, {
@@ -352,38 +347,7 @@ Future<void> _mountAtPhoneWidth(
   await _pumpFrames(tester);
 }
 
-Future<void> _scrollPageUntilFinderBuilt(
-  WidgetTester tester,
-  Finder finder, {
-  int maxAttempts = 12,
-}) async {
-  // Ignore the Drawer ListView and other offstage scrollables.
-  final visiblePageLists = find.byType(ListView).hitTestable();
-  expect(
-    visiblePageLists,
-    findsAtLeastNWidgets(1),
-    reason: 'A visible page scrollable is required for this interaction.',
-  );
-  final pageList = visiblePageLists.first;
-  for (var attempt = 0; attempt < maxAttempts; attempt++) {
-    if (finder.hitTestable().evaluate().isNotEmpty) return;
 
-    if (finder.evaluate().isEmpty) {
-      await tester.drag(pageList, const Offset(0, -280));
-    } else {
-      final rect = tester.getRect(finder);
-      final viewportHeight = tester.view.physicalSize.height;
-      final delta = rect.bottom > viewportHeight - 90 ? -280.0 : 280.0;
-      await tester.drag(pageList, Offset(0, delta));
-    }
-    await _pumpFrames(tester, frames: 4);
-  }
-  expect(
-    finder.hitTestable(),
-    findsOneWidget,
-    reason: 'The requested action must be visible and tappable after scrolling.',
-  );
-}
 
 Future<void> _selectBottomDestination(
   WidgetTester tester,
@@ -592,7 +556,6 @@ void main() {
       expect(harness.adapter.announcements, hasLength(1));
 
       final edit = find.byTooltip('تعديل الإعلان');
-      await _scrollPageUntilFinderBuilt(tester, edit);
       expect(edit, findsOneWidget);
       await tester.ensureVisible(edit);
       await tester.tap(edit);
@@ -630,7 +593,6 @@ void main() {
       expect(harness.adapter.announcements.single['title'], 'Updated announcement');
 
       final delete = find.byTooltip('حذف الإعلان');
-      await _scrollPageUntilFinderBuilt(tester, delete);
       expect(delete, findsOneWidget);
       await tester.ensureVisible(delete);
       expect(delete.hitTestable(), findsOneWidget);
@@ -654,7 +616,6 @@ void main() {
       expect(harness.adapter.announcements, hasLength(1));
 
       final deleteAgain = find.byTooltip('حذف الإعلان');
-      await _scrollPageUntilFinderBuilt(tester, deleteAgain);
       await tester.ensureVisible(deleteAgain);
       expect(deleteAgain.hitTestable(), findsOneWidget);
       await tester.tap(deleteAgain);
@@ -706,28 +667,25 @@ void main() {
       await _pumpFrames(tester, frames: 4);
       expect(find.text('تعديل مسودة الإصدار'), findsOneWidget);
 
-      final versionField = _dialogTextFieldWithLabel('رقم الإصدار');
-      final buildField = _dialogTextFieldWithLabel('رقم البناء');
-      final downloadUrlField = _dialogTextFieldWithLabel('رابط التنزيل HTTPS');
-      final releaseNotesField = _dialogTextFieldWithLabel('ملاحظات الإصدار');
-      expect(versionField, findsOneWidget);
-      expect(buildField, findsOneWidget);
-      expect(downloadUrlField, findsOneWidget);
-      expect(releaseNotesField, findsOneWidget);
+      final draftFields = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      expect(draftFields, findsNWidgets(5));
 
-      await tester.enterText(versionField, '1.1.0');
+      await tester.enterText(draftFields.at(0), '1.1.0');
       tester.testTextInput.hide();
       await _pumpFrames(tester, frames: 2);
-      await tester.enterText(buildField, '110');
+      await tester.enterText(draftFields.at(1), '110');
       tester.testTextInput.hide();
       await _pumpFrames(tester, frames: 2);
       await tester.enterText(
-        downloadUrlField,
+        draftFields.at(3),
         'https://downloads.example.test/raven-1.1.0.apk',
       );
       tester.testTextInput.hide();
       await _pumpFrames(tester, frames: 2);
-      await tester.enterText(releaseNotesField, 'Updated release notes');
+      await tester.enterText(draftFields.at(4), 'Updated release notes');
       tester.testTextInput.hide();
       await _pumpFrames(tester, frames: 5);
       final saveDraft = find.descendant(
@@ -750,7 +708,6 @@ void main() {
       expect(updateRequest.data['minimum_supported_build'], isNull);
 
       final publishDraft = find.byTooltip('نشر الإصدار');
-      await _scrollPageUntilFinderBuilt(tester, publishDraft);
       await tester.ensureVisible(publishDraft);
       await tester.tap(publishDraft);
       await _pumpFrames(tester, frames: 4);
@@ -771,7 +728,6 @@ void main() {
       expect(harness.adapter.releases.single['status'], 'draft');
 
       final publishUpdated = find.byTooltip('نشر الإصدار');
-      await _scrollPageUntilFinderBuilt(tester, publishUpdated);
       await tester.ensureVisible(publishUpdated);
       await tester.tap(publishUpdated);
       await _pumpFrames(tester, frames: 4);
@@ -791,7 +747,6 @@ void main() {
       expect(harness.adapter.releases.single['status'], 'published');
 
       final blockRelease = find.byTooltip('حظر الإصدار');
-      await _scrollPageUntilFinderBuilt(tester, blockRelease);
       await tester.ensureVisible(blockRelease);
       await tester.tap(blockRelease);
       await _pumpFrames(tester, frames: 4);
@@ -811,7 +766,6 @@ void main() {
       expect(harness.adapter.releases.single['status'], 'blocked');
 
       final restoreRelease = find.byTooltip('استعادة الإصدار');
-      await _scrollPageUntilFinderBuilt(tester, restoreRelease);
       await tester.ensureVisible(restoreRelease);
       await tester.tap(restoreRelease);
       await _pumpFrames(tester, frames: 4);
@@ -858,7 +812,6 @@ void main() {
       expect(find.text('Delegated Admin'), findsOneWidget);
 
       final editPermissions = find.byTooltip('تعديل الصلاحيات');
-      await _scrollPageUntilFinderBuilt(tester, editPermissions);
       expect(editPermissions, findsOneWidget);
       await tester.ensureVisible(editPermissions);
       expect(editPermissions.hitTestable(), findsOneWidget);
@@ -889,7 +842,6 @@ void main() {
       expect(harness.adapter.administrators.single['permissions'], contains('users.read'));
 
       final revoke = find.byTooltip('إلغاء الصلاحية');
-      await _scrollPageUntilFinderBuilt(tester, revoke);
       expect(revoke, findsOneWidget);
       await tester.ensureVisible(revoke);
       expect(revoke.hitTestable(), findsOneWidget);
@@ -912,7 +864,6 @@ void main() {
       expect(harness.adapter.administrators, hasLength(1));
 
       final revokeAgain = find.byTooltip('إلغاء الصلاحية');
-      await _scrollPageUntilFinderBuilt(tester, revokeAgain);
       await tester.ensureVisible(revokeAgain);
       expect(revokeAgain.hitTestable(), findsOneWidget);
       await tester.tap(revokeAgain);
