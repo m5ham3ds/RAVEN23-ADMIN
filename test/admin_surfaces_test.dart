@@ -557,6 +557,17 @@ void main() {
       });
       expect(harness.controller.can('notifications.publish'), isTrue);
       expect(harness.controller.can('notifications.delete'), isTrue);
+      final notificationResponse = await harness.controller.loadResource(
+        'admin/notifications',
+        permission: 'notifications.read',
+      );
+      expect(notificationResponse, isA<Map>());
+      final notificationEnvelope =
+          Map<String, dynamic>.from(notificationResponse as Map);
+      expect(notificationEnvelope['data'], isA<Map>());
+      final notificationData =
+          Map<String, dynamic>.from(notificationEnvelope['data'] as Map);
+      expect(notificationData['announcements'], hasLength(1));
       await _mountAtPhoneWidth(tester, harness, height: 800);
       await _selectBottomDestination(tester, 'الإشعارات');
       expect(
@@ -567,6 +578,8 @@ void main() {
         isTrue,
       );
       expect(harness.adapter.announcements, hasLength(1));
+      await tester.pumpAndSettle();
+      expect(find.text('إعلانات صندوق RAVEN23 الداخلي'), findsOneWidget);
       expect(find.text('Old announcement'), findsOneWidget);
 
       final edit = find.byTooltip('تعديل الإعلان');
@@ -672,8 +685,22 @@ void main() {
         'download_url': 'https://downloads.example.test/raven.apk',
         'release_notes': 'Original notes',
       });
+      expect(harness.controller.can('releases.publish'), isTrue);
+      final releaseResponse = await harness.controller.loadResource(
+        'admin/releases',
+        permission: 'releases.read',
+      );
+      expect(releaseResponse, isA<Map>());
+      final releaseEnvelope =
+          Map<String, dynamic>.from(releaseResponse as Map);
+      expect(releaseEnvelope['data'], isA<Map>());
+      final releaseData =
+          Map<String, dynamic>.from(releaseEnvelope['data'] as Map);
+      expect(releaseData['items'], hasLength(1));
       await _mountAtPhoneWidth(tester, harness, height: 800);
       await _selectBottomDestination(tester, 'الإصدارات');
+      await tester.pumpAndSettle();
+      expect(find.text('1.0.0'), findsOneWidget);
 
       final editDraft = find.byTooltip('تعديل المسودة');
       await tester.ensureVisible(editDraft);
@@ -881,6 +908,9 @@ void main() {
       expect(harness.adapter.administrators, hasLength(1));
 
       final revokeAgain = find.byTooltip('إلغاء الصلاحية');
+      final pageList = find.byType(ListView).last;
+      await tester.drag(pageList, const Offset(0, -180));
+      await _pumpFrames(tester, frames: 3);
       await tester.ensureVisible(revokeAgain);
       expect(revokeAgain.hitTestable(), findsOneWidget);
       await tester.tap(revokeAgain);
