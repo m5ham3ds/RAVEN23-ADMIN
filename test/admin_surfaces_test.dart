@@ -350,14 +350,22 @@ Future<void> _mountAtPhoneWidth(
 Future<void> _scrollPageUntilFinderBuilt(
   WidgetTester tester,
   Finder finder, {
-  int maxAttempts = 5,
+  int maxAttempts = 12,
 }) async {
-  final pageList = find.byType(ListView).first;
-  for (var attempt = 0;
-      attempt < maxAttempts && finder.evaluate().isEmpty;
-      attempt++) {
-    await tester.drag(pageList, const Offset(0, -420));
-    await _pumpFrames(tester, frames: 5);
+  // The drawer's ListView is mounted offstage before the page ListView.
+  // Use the last ListView so scrolling targets the active resource page.
+  final pageList = find.byType(ListView).last;
+  final viewportHeight = tester.view.physicalSize.height;
+  for (var attempt = 0; attempt < maxAttempts; attempt++) {
+    if (finder.evaluate().isNotEmpty) {
+      final rect = tester.getRect(finder);
+      if (rect.top >= 0 && rect.bottom <= viewportHeight - 90) return;
+      final delta = rect.bottom > viewportHeight - 90 ? -280.0 : 280.0;
+      await tester.drag(pageList, Offset(0, delta));
+    } else {
+      await tester.drag(pageList, const Offset(0, -280));
+    }
+    await _pumpFrames(tester, frames: 4);
   }
 }
 
@@ -556,7 +564,7 @@ void main() {
         'status': 'published',
         'published_at': '2026-12-27T10:00:00Z',
       });
-      await _mountAtPhoneWidth(tester, harness, height: 1800);
+      await _mountAtPhoneWidth(tester, harness, height: 800);
       await _selectBottomDestination(tester, 'الإشعارات');
       expect(
         harness.adapter.requests.any(
@@ -669,7 +677,7 @@ void main() {
         'download_url': 'https://downloads.example.test/raven.apk',
         'release_notes': 'Original notes',
       });
-      await _mountAtPhoneWidth(tester, harness, height: 1800);
+      await _mountAtPhoneWidth(tester, harness, height: 800);
       await _selectBottomDestination(tester, 'الإصدارات');
 
       final editDraft = find.byTooltip('تعديل المسودة');
@@ -689,12 +697,22 @@ void main() {
       expect(minimumBuildField, findsOneWidget);
       final downloadUrlField = draftFields.at(3);
       final releaseNotesField = draftFields.at(4);
+      await tester.ensureVisible(versionField);
       await tester.enterText(versionField, '1.1.0');
+      tester.testTextInput.hide();
+      await _pumpFrames(tester, frames: 2);
+      await tester.ensureVisible(buildField);
       await tester.enterText(buildField, '110');
+      tester.testTextInput.hide();
+      await _pumpFrames(tester, frames: 2);
+      await tester.ensureVisible(downloadUrlField);
       await tester.enterText(
         downloadUrlField,
         'https://downloads.example.test/raven-1.1.0.apk',
       );
+      tester.testTextInput.hide();
+      await _pumpFrames(tester, frames: 2);
+      await tester.ensureVisible(releaseNotesField);
       await tester.enterText(releaseNotesField, 'Updated release notes');
       tester.testTextInput.hide();
       await _pumpFrames(tester, frames: 5);
@@ -816,7 +834,7 @@ void main() {
         'status': 'active',
         'permissions': ['dashboard.read'],
       });
-      await _mountAtPhoneWidth(tester, harness, height: 1800);
+      await _mountAtPhoneWidth(tester, harness, height: 800);
 
       await tester.tap(find.byTooltip('القائمة الجانبية'));
       await _pumpFrames(tester, frames: 6);
