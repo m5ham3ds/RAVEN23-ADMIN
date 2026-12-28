@@ -157,23 +157,7 @@ class AdminApiClient {
   Future<dynamic> _request(String method, String path,
       {Object? data, Map<String, dynamic>? queryParameters}) async {
     final safePath = validateAdminPath(path);
-    final traceReleaseList = safePath == 'admin/releases';
-    assert(() {
-      if (traceReleaseList) {
-        debugPrint('ADMIN_API_START method=$method path=$safePath');
-      }
-      return true;
-    }());
     final token = await _tokenStore.read();
-    assert(() {
-      if (traceReleaseList) {
-        debugPrint(
-          'ADMIN_API_TOKEN method=$method path=$safePath '
-          'present=${token != null && token.isNotEmpty}',
-        );
-      }
-      return true;
-    }());
     final headers = <String, dynamic>{
       if (token != null && token.isNotEmpty)
         'Authorization': 'Bearer $token',
@@ -186,16 +170,6 @@ class AdminApiClient {
         queryParameters: queryParameters,
         options: Options(method: method, headers: headers),
       );
-      assert(() {
-        if (traceReleaseList) {
-          debugPrint(
-            'ADMIN_API_DONE method=$method path=$safePath '
-            'status=${response.statusCode} '
-            'dataType=${response.data.runtimeType}',
-          );
-        }
-        return true;
-      }());
       return response.data;
     } on DioException catch (error) {
       final status = error.response?.statusCode;
@@ -940,22 +914,7 @@ class AdminAppController extends ChangeNotifier {
     if (client == null) {
       throw const AdminApiException('The administrator API is not configured.');
     }
-    final result = await client.getAdmin(endpoint, queryParameters: query);
-    assert(() {
-      if (endpoint == 'admin/releases') {
-        final data = result is Map ? result['data'] : null;
-        final items = data is Map ? data['items'] : null;
-        final first = items is List && items.isNotEmpty ? items.first : null;
-        debugPrint(
-          'ADMIN_LOAD_RESOURCE_DONE endpoint=$endpoint '
-          'dataType=${result.runtimeType} '
-          'itemCount=${items is List ? items.length : '-'} '
-          'firstStatus=${first is Map ? first['status'] : '-'}',
-        );
-      }
-      return true;
-    }());
-    return result;
+    return client.getAdmin(endpoint, queryParameters: query);
   }
 
   Future<void> logout() async {
@@ -2319,86 +2278,18 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
 
   Future<void> _refresh() async {
     final refreshFuture = _load();
-    assert(() {
-      debugPrint(
-        'ADMIN_REFRESH_START endpoint=${widget.endpoint} '
-        'state=${identityHashCode(this)} mounted=$mounted '
-        'future=${identityHashCode(refreshFuture)}',
-      );
-      return true;
-    }());
-    unawaited(refreshFuture.then<void>(
-      (_) {
-        assert(() {
-          debugPrint(
-            'ADMIN_REFRESH_FUTURE_COMPLETE endpoint=${widget.endpoint} '
-            'state=${identityHashCode(this)} mounted=$mounted '
-            'future=${identityHashCode(refreshFuture)}',
-          );
-          return true;
-        }());
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        assert(() {
-          debugPrint(
-            'ADMIN_REFRESH_FUTURE_ERROR endpoint=${widget.endpoint} '
-            'state=${identityHashCode(this)} error=$error',
-          );
-          return true;
-        }());
-      },
-    ));
     setState(() {
       _future = refreshFuture;
     });
-    assert(() {
-      if (widget.endpoint == 'admin/releases') {
-        debugPrint(
-          'ADMIN_REFRESH_SET_STATE endpoint=${widget.endpoint} '
-          'state=${identityHashCode(this)} mounted=$mounted '
-          'future=${identityHashCode(_future)}',
-        );
-      }
-      return true;
-    }());
     try {
-      final result = await refreshFuture;
-      assert(() {
-        final data = result is Map ? result['data'] : null;
-        final items = data is Map ? data['items'] : null;
-        final first = items is List && items.isNotEmpty ? items.first : null;
-        debugPrint(
-          'ADMIN_REFRESH_DONE endpoint=${widget.endpoint} '
-          'state=${identityHashCode(this)} mounted=$mounted '
-          'dataType=${data.runtimeType} itemCount=${items is List ? items.length : '-'} '
-          'firstStatus=${first is Map ? first['status'] : '-'}',
-        );
-        return true;
-      }());
-    } catch (error) {
-      assert(() {
-        debugPrint(
-          'ADMIN_REFRESH_ERROR endpoint=${widget.endpoint} '
-          'state=${identityHashCode(this)} mounted=$mounted error=$error',
-        );
-        return true;
-      }());
+      await refreshFuture;
+    } catch (_) {
       // The FutureBuilder renders the error state.
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    assert(() {
-      if (widget.endpoint == 'admin/releases') {
-        debugPrint(
-          'ADMIN_RESOURCE_BUILD endpoint=${widget.endpoint} '
-          'state=${identityHashCode(this)} mounted=$mounted '
-          'future=${identityHashCode(_future)}',
-        );
-      }
-      return true;
-    }());
     final state = context.watch<AdminAppController>();
     final allowed = state.can(widget.permission);
     return LayoutBuilder(
@@ -2456,26 +2347,6 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                   key: ObjectKey(_future),
                   future: _future,
                   builder: (context, snapshot) {
-                    assert(() {
-                      if (widget.endpoint == 'admin/releases') {
-                        final value = snapshot.data;
-                        final data = value is Map ? value['data'] : null;
-                        final items = data is Map ? data['items'] : null;
-                        final first = items is List && items.isNotEmpty
-                            ? items.first
-                            : null;
-                        debugPrint(
-                          'ADMIN_FUTUREBUILDER endpoint=${widget.endpoint} '
-                          'state=${identityHashCode(this)} '
-                          'future=${identityHashCode(_future)} '
-                          'connection=${snapshot.connectionState} '
-                          'hasError=${snapshot.hasError} '
-                          'itemCount=${items is List ? items.length : '-'} '
-                          'firstStatus=${first is Map ? first['status'] : '-'}',
-                        );
-                      }
-                      return true;
-                    }());
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const Padding(
                         padding: EdgeInsets.all(48),
@@ -3337,34 +3208,10 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       ),
     );
     if (confirmed != true || !navigator.mounted) return;
-    assert(() {
-      debugPrint(
-        'ADMIN_RELEASE_ACTION_START action=$action id=$id '
-        'pageState=${identityHashCode(this)} mounted=$mounted '
-        'messengerMounted=${messenger.mounted}',
-      );
-      return true;
-    }());
     try {
       await controller.updateReleaseStatus(id, action);
-      assert(() {
-        debugPrint(
-          'ADMIN_RELEASE_ACTION_UPDATED action=$action id=$id '
-          'pageState=${identityHashCode(this)} mounted=$mounted '
-          'messengerMounted=${messenger.mounted}',
-        );
-        return true;
-      }());
       if (!mounted || !messenger.mounted) return;
       await _refresh();
-      assert(() {
-        debugPrint(
-          'ADMIN_RELEASE_ACTION_REFRESHED action=$action id=$id '
-          'pageState=${identityHashCode(this)} mounted=$mounted '
-          'messengerMounted=${messenger.mounted}',
-        );
-        return true;
-      }());
       if (!mounted || !messenger.mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(successMessage)));
     } catch (error) {

@@ -255,12 +255,6 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     final path = _apiPath(options.uri);
-    assert(() {
-      if (path == 'admin/releases') {
-        debugPrint('ADMIN_TEST_ADAPTER_START method=${options.method} path=$path');
-      }
-      return true;
-    }());
     requests.add(
       _RecordedRequest(
         method: options.method.toUpperCase(),
@@ -275,15 +269,6 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
       'path': path,
       'body': response,
     });
-    assert(() {
-      if (path == 'admin/releases') {
-        debugPrint(
-          'ADMIN_TEST_ADAPTER_DONE method=${options.method} path=$path '
-          'status=200 items=${response is Map && response['data'] is Map && response['data']['items'] is List ? (response['data']['items'] as List).length : '-'}',
-        );
-      }
-      return true;
-    }());
     return ResponseBody.fromString(
       jsonEncode(response),
       200,
@@ -449,12 +434,6 @@ Future<void> _scrollResourcePageTo(
     messenger.clearSnackBars();
     await _pumpFrames(tester, frames: 6);
   }
-
-  debugPrint(
-    'RESOURCE_PAGE_SCROLL viewport=$largestViewport '
-    'scrollables=$scrollableCount targetCount=${target.evaluate().length} '
-    'snackBars=${find.byType(SnackBar).evaluate().length}',
-  );
 
   // The target may not be built until the page is scrolled to its section,
   // so locate the viewport from the stable page key rather than the target.
