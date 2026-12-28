@@ -390,8 +390,27 @@ Future<void> _scrollResourcePageTo(
   }
 
   if (target.evaluate().isNotEmpty) {
+    final positionFinder = find.descendant(
+      of: pageScroll,
+      matching: find.byType(Scrollable),
+    ).first;
+    final position =
+        tester.state<ScrollableState>(positionFinder).position;
+    debugPrint(
+      'RESOURCE_ACTION_BEFORE target=${tester.getRect(target)} '
+      'page=${tester.getRect(pageScroll)} '
+      'offset=${position.pixels}/${position.maxScrollExtent} '
+      'snackBars=${find.byType(SnackBar).evaluate().length}',
+    );
     await tester.ensureVisible(target);
     await _pumpFrames(tester, frames: 3);
+    debugPrint(
+      'RESOURCE_ACTION_AFTER target=${tester.getRect(target)} '
+      'page=${tester.getRect(pageScroll)} '
+      'offset=${position.pixels}/${position.maxScrollExtent} '
+      'hitTestable=${target.hitTestable().evaluate().length} '
+      'snackBars=${find.byType(SnackBar).evaluate().length}',
+    );
   }
   expect(
     target.hitTestable(),
