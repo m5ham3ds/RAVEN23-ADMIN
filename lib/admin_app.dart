@@ -1220,6 +1220,16 @@ class _AdminSignInPageState extends State<_AdminSignInPage> {
 
   @override
   Widget build(BuildContext context) {
+    assert(() {
+      if (widget.endpoint == 'admin/releases') {
+        debugPrint(
+          'ADMIN_RESOURCE_BUILD endpoint=${widget.endpoint} '
+          'state=${identityHashCode(this)} mounted=$mounted '
+          'future=${identityHashCode(_future)}',
+        );
+      }
+      return true;
+    }());
     final state = context.watch<AdminAppController>();
     final mfa = state.challengeId != null;
     final width = MediaQuery.sizeOf(context).width;
@@ -2349,6 +2359,16 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       },
     ));
     setState(() => _future = refreshFuture);
+    assert(() {
+      if (widget.endpoint == 'admin/releases') {
+        debugPrint(
+          'ADMIN_REFRESH_SET_STATE endpoint=${widget.endpoint} '
+          'state=${identityHashCode(this)} mounted=$mounted '
+          'future=${identityHashCode(_future)}',
+        );
+      }
+      return true;
+    }());
     try {
       final result = await refreshFuture;
       assert(() {
