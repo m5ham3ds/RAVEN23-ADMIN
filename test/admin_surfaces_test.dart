@@ -393,48 +393,30 @@ Future<void> _pumpUntilFinder(
 Future<void> _scrollResourcePageTo(
   WidgetTester tester,
   Finder target, {
-  int maxScrolls = 18,
+  int maxScrolls = 24,
 }) async {
   final pageScroll = find.byKey(
     const ValueKey('admin-resource-page-scroll'),
   );
   expect(pageScroll, findsOneWidget);
 
-  for (var attempt = 0; attempt < maxScrolls; attempt++) {
-    if (target.hitTestable().evaluate().isNotEmpty) return;
-    final pageRect = tester.getRect(pageScroll);
-    final gestureOrigin = Offset(
-      pageRect.center.dx,
-      pageRect.top + pageRect.height * 0.55,
-    );
-    await tester.dragFrom(gestureOrigin, const Offset(0, -360));
-    await _pumpFrames(tester, frames: 3);
-  }
+  final pageScrollable = find.descendant(
+    of: pageScroll,
+    matching: find.byType(Scrollable),
+  ).first;
+  expect(pageScrollable, findsOneWidget);
 
-  if (target.evaluate().isNotEmpty) {
-    final positionFinder = find.descendant(
-      of: pageScroll,
-      matching: find.byType(Scrollable),
-    ).first;
-    final position =
-        tester.state<ScrollableState>(positionFinder).position;
-    debugPrint(
-      'RESOURCE_ACTION_BEFORE target=${tester.getRect(target)} '
-      'page=${tester.getRect(pageScroll)} '
-      'offset=${position.pixels}/${position.maxScrollExtent} '
-      'snackBars=${find.byType(SnackBar).evaluate().length} '
-      'hitTestable=${target.hitTestable().evaluate().length}',
-    );
-    await tester.ensureVisible(target);
-    await _pumpFrames(tester, frames: 3);
-    debugPrint(
-      'RESOURCE_ACTION_AFTER target=${tester.getRect(target)} '
-      'page=${tester.getRect(pageScroll)} '
-      'offset=${position.pixels}/${position.maxScrollExtent} '
-      'hitTestable=${target.hitTestable().evaluate().length} '
-      'snackBars=${find.byType(SnackBar).evaluate().length}',
-    );
-  }
+  // Scroll the resource page's own Scrollable. Starting a gesture at an
+  // arbitrary point in the page can land on a nested TextField Scrollable,
+  // leaving the parent list in place while the target remains off-screen.
+  await tester.scrollUntilVisible(
+    target,
+    260,
+    scrollable: pageScrollable,
+    maxScrolls: maxScrolls,
+    duration: const Duration(milliseconds: 80),
+  );
+  await _pumpFrames(tester, frames: 3);
   expect(
     target.hitTestable(),
     findsOneWidget,
