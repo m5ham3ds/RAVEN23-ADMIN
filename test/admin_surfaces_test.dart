@@ -380,7 +380,12 @@ Future<void> _scrollResourcePageTo(
 
   for (var attempt = 0; attempt < maxScrolls; attempt++) {
     if (target.hitTestable().evaluate().isNotEmpty) return;
-    await tester.drag(pageScroll, const Offset(0, -360));
+    final pageRect = tester.getRect(pageScroll);
+    final gestureOrigin = Offset(
+      pageRect.center.dx,
+      pageRect.top + pageRect.height * 0.55,
+    );
+    await tester.dragFrom(gestureOrigin, const Offset(0, -360));
     await _pumpFrames(tester, frames: 3);
   }
 
@@ -674,9 +679,7 @@ void main() {
       expect(harness.adapter.announcements.single['title'], 'Updated announcement');
 
       final delete = find.byIcon(Icons.delete_outline);
-      expect(delete, findsOneWidget);
-      await tester.ensureVisible(delete);
-      expect(delete.hitTestable(), findsOneWidget);
+      await _scrollResourcePageTo(tester, delete);
       await tester.tap(delete);
       await _pumpFrames(tester, frames: 4);
       expect(find.text('سيُحذف الإعلان من صندوق المستخدمين. هذا لا يحذف سجلات تسليم Push.'), findsOneWidget);
@@ -697,8 +700,7 @@ void main() {
       expect(harness.adapter.announcements, hasLength(1));
 
       final deleteAgain = find.byIcon(Icons.delete_outline);
-      await tester.ensureVisible(deleteAgain);
-      expect(deleteAgain.hitTestable(), findsOneWidget);
+      await _scrollResourcePageTo(tester, deleteAgain);
       await tester.tap(deleteAgain);
       await _pumpFrames(tester, frames: 4);
       final confirmDelete = find.descendant(
@@ -805,7 +807,7 @@ void main() {
       expect(updateRequest.data['minimum_supported_build'], isNull);
 
       final publishDraft = find.byIcon(Icons.publish);
-      await tester.ensureVisible(publishDraft);
+      await _scrollResourcePageTo(tester, publishDraft);
       await tester.tap(publishDraft);
       await _pumpFrames(tester, frames: 4);
       expect(find.text('تأكيد الإجراء'), findsOneWidget);
@@ -825,7 +827,7 @@ void main() {
       expect(harness.adapter.releases.single['status'], 'draft');
 
       final publishUpdated = find.byIcon(Icons.publish);
-      await tester.ensureVisible(publishUpdated);
+      await _scrollResourcePageTo(tester, publishUpdated);
       await tester.tap(publishUpdated);
       await _pumpFrames(tester, frames: 4);
       await tester.tap(find.descendant(
@@ -844,7 +846,7 @@ void main() {
       expect(harness.adapter.releases.single['status'], 'published');
 
       final blockRelease = find.byIcon(Icons.block);
-      await tester.ensureVisible(blockRelease);
+      await _scrollResourcePageTo(tester, blockRelease);
       await tester.tap(blockRelease);
       await _pumpFrames(tester, frames: 4);
       await tester.tap(find.descendant(
@@ -863,7 +865,7 @@ void main() {
       expect(harness.adapter.releases.single['status'], 'blocked');
 
       final restoreRelease = find.byIcon(Icons.restore);
-      await tester.ensureVisible(restoreRelease);
+      await _scrollResourcePageTo(tester, restoreRelease);
       await tester.tap(restoreRelease);
       await _pumpFrames(tester, frames: 4);
       await tester.tap(find.descendant(
