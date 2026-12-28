@@ -16,6 +16,28 @@ const _raised = Color(0xFF242424);
 const _outline = Color(0xFF343434);
 const _muted = Color(0xFFA3A3A3);
 
+/// Completes only after the dialog route has finished leaving the overlay.
+///
+/// Text fields owned by the caller must remain alive until the reverse
+/// transition removes their widgets from the tree.
+Future<T?> _showDialogAndWaitForTransition<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+}) async {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final route = DialogRoute<T>(
+    context: context,
+    builder: builder,
+    themes: InheritedTheme.capture(from: context, to: navigator.context),
+    barrierDismissible: barrierDismissible,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+  );
+  final result = await navigator.push<T>(route);
+  await route.completed;
+  return result;
+}
+
 abstract final class AdminEnvironment {
   static const String defaultApiRoot =
       'https://raven23-backend.onrender.com/api/v1';
@@ -2942,7 +2964,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
           uri.host.isNotEmpty &&
           uri.userInfo.isEmpty;
     }
-    final result = await showDialog<Map<String, dynamic>>(
+    final result = await _showDialogAndWaitForTransition<Map<String, dynamic>>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
@@ -3481,7 +3503,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     final title = TextEditingController(text: item['title']?.toString() ?? '');
     final body = TextEditingController(text: item['body']?.toString() ?? '');
     String category = item['category']?.toString() ?? 'info';
-    final result = await showDialog<Map<String, String>>(
+    final result = await _showDialogAndWaitForTransition<Map<String, String>>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
@@ -4161,7 +4183,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
       'تم تعليق الحساب وإلغاء جلساته.',
       'The account was suspended and its sessions revoked.',
     );
-    final value = await showDialog<String>(
+    final value = await _showDialogAndWaitForTransition<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(adminText(dialogContext, 'تعليق حساب المستخدم', 'Suspend user account')),
@@ -4241,7 +4263,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
       'تم إرسال التحذير إلى صندوق المستخدم.',
       'The warning was added to the user inbox.',
     );
-    final result = await showDialog<Map<String, String>>(
+    final result = await _showDialogAndWaitForTransition<Map<String, String>>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
@@ -4331,7 +4353,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
       'Ad-free access was granted and recorded.',
     );
     final daysController = TextEditingController(text: '30');
-    final raw = await showDialog<String>(
+    final raw = await _showDialogAndWaitForTransition<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(adminText(dialogContext, 'منح إزالة الإعلانات', 'Grant ad-free access')),
@@ -4375,7 +4397,7 @@ class _UserActionPanelState extends State<_UserActionPanel> {
         ? wallet['currency']?.toString() ?? 'USD'
         : 'USD';
     bool acknowledge = false;
-    final result = await showDialog<Map<String, dynamic>>(
+    final result = await _showDialogAndWaitForTransition<Map<String, dynamic>>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
