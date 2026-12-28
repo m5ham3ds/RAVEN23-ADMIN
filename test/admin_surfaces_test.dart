@@ -36,6 +36,7 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
   final List<Map<String, dynamic>> announcements = [];
   final List<Map<String, dynamic>> releases = [];
   final List<Map<String, dynamic>> administrators = [];
+  final List<Map<String, dynamic>> devices = [];
 
   static const _userRecord = <String, dynamic>{
     'id': 7,
@@ -153,6 +154,30 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
       final id = path.substring('admin/notifications/announcements/'.length);
       announcements.removeWhere((item) => item['id']?.toString() == id);
       return {'success': true, 'data': <String, dynamic>{}};
+    }
+
+    if (method == 'GET' && path == 'admin/devices') {
+      return {
+        'success': true,
+        'data': {'items': devices},
+      };
+    }
+
+    if (method == 'POST' && path.startsWith('admin/devices/')) {
+      final segments = path.split('/');
+      final action = segments.last;
+      final deviceId = segments[segments.length - 2];
+      final device = devices.cast<Map<String, dynamic>?>().firstWhere(
+        (item) => item?['device_id']?.toString() == deviceId,
+        orElse: () => null,
+      );
+      if (device != null) {
+        device['access_status'] = action == 'block' ? 'blocked' : 'active';
+        device['block_reason'] = action == 'block' && requests.last.data is Map
+            ? (requests.last.data as Map)['reason']
+            : null;
+      }
+      return {'success': true, 'data': {'device_id': deviceId, 'access_status': action == 'block' ? 'blocked' : 'active'}};
     }
 
     if (method == 'GET' && path == 'admin/releases') {
@@ -321,6 +346,9 @@ class _SurfaceHarness {
         'admins.revoke',
         'config.read',
         'config.write',
+        'devices.read',
+        'devices.block',
+        'devices.restore',
       },
     );
     return _SurfaceHarness(controller, adapter, dio);
@@ -485,6 +513,61 @@ Future<void> _selectBottomDestination(
 }
 
 void main() {
+  testWidgets(
+    'Device list blocks a global installation and restores it',
+    (tester) async {
+      final harness = await _SurfaceHarness.create();
+      addTearDown(harness.dispose);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      const deviceId = 'd94b847a-155e-4f5e-b4d3-5b8dc82a3d85';
+      harness.adapter.devices.add({
+        'device_id': deviceId,
+        'device_name': 'HONOR X9c',
+        'platform': 'android',
+        'linked_accounts': 2,
+        'access_status': 'active',
+        'last_seen_at': '2026-12-28T10:00:00Z',
+      });
+      await _mountAtPhoneWidth(tester, harness);
+
+      await tester.tap(find.byTooltip('القائمة الجانبية'));
+      await _pumpFrames(tester);
+      expect(find.text('الأجهزة'), findsOneWidget);
+      await tester.tap(find.text('الأجهزة'));
+      await _pumpFrames(tester);
+      expect(find.textContaining('HONOR X9c'), findsOneWidget);
+      expect(find.byTooltip('حظر الجهاز'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('حظر الجهاز'));
+      await _pumpFrames(tester);
+      final reason = _textFieldWithLabel('سبب الحظر');
+      expect(reason, findsOneWidget);
+      await tester.enterText(reason, 'Repeated abuse reports');
+      await tester.tap(find.text('تأكيد الحظر'));
+      await _pumpFrames(tester);
+      final blockRequest = harness.adapter.requests.lastWhere(
+        (request) => request.method == 'POST' &&
+            request.path == 'admin/devices/$deviceId/block',
+      );
+      expect(blockRequest.data['reason'], 'Repeated abuse reports');
+      expect(find.byTooltip('فك حظر الجهاز'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('فك حظر الجهاز'));
+      await _pumpFrames(tester);
+      await tester.tap(find.text('فك الحظر'));
+      await _pumpFrames(tester);
+      expect(
+        harness.adapter.requests.any((request) =>
+          request.method == 'POST' &&
+          request.path == 'admin/devices/$deviceId/restore'),
+        isTrue,
+      );
+      expect(find.byTooltip('حظر الجهاز'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets(
     'Users search and record details render without compact-phone overflow',
     (tester) async {

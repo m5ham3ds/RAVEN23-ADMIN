@@ -446,6 +446,34 @@ void main() {
       expect(harness.adapter.requests, isEmpty);
     });
 
+    test('sends device block and restore requests with exact permissions and payload', () async {
+      final harness = await _Harness.create({
+        'devices.read',
+        'devices.block',
+        'devices.restore',
+      });
+      addTearDown(harness.dispose);
+      const deviceId = 'd94b847a-155e-4f5e-b4d3-5b8dc82a3d85';
+
+      await harness.controller.loadResource('admin/devices', permission: 'devices.read');
+      await harness.controller.updateDeviceAccessStatus(
+        deviceId: deviceId,
+        action: 'block',
+        reason: '  repeated abuse  ',
+      );
+      await harness.controller.updateDeviceAccessStatus(
+        deviceId: deviceId,
+        action: 'restore',
+      );
+
+      expect(harness.adapter.requests, hasLength(3));
+      _expectRequest(harness.adapter.requests[0], method: 'GET', path: 'admin/devices');
+      _expectRequest(harness.adapter.requests[1], method: 'POST', path: 'admin/devices/$deviceId/block');
+      expect(_requestBody(harness.adapter.requests[1]), {'reason': 'repeated abuse'});
+      _expectRequest(harness.adapter.requests[2], method: 'POST', path: 'admin/devices/$deviceId/restore');
+      expect(_requestBody(harness.adapter.requests[2]), isEmpty);
+    });
+
     test('rejects invalid operation data before sending requests', () async {
       final harness = await _Harness.create({
         'users.subscription.manage',
@@ -454,10 +482,26 @@ void main() {
         'releases.publish',
         'releases.block',
         'releases.restore',
+        'devices.block',
+        'devices.restore',
       });
       addTearDown(harness.dispose);
       final controller = harness.controller;
 
+      await expectLater(
+        controller.updateDeviceAccessStatus(
+          deviceId: 'd94b847a-155e-4f5e-b4d3-5b8dc82a3d85',
+          action: 'block',
+        ),
+        throwsA(isA<AdminApiException>()),
+      );
+      await expectLater(
+        controller.updateDeviceAccessStatus(
+          deviceId: 'not-a-device-id',
+          action: 'restore',
+        ),
+        throwsA(isA<AdminApiException>()),
+      );
       await expectLater(
         controller.updateUserEntitlement('41', action: 'extend', days: 30),
         throwsA(isA<AdminApiException>()),
