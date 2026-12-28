@@ -3468,7 +3468,8 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
           child: Icon(Icons.campaign_outlined, color: _accent),
         ),
         title: InkWell(
-            child: Text(
+          onTap: () => _showRecordDetails(context, item),
+          child: Text(
             item['title']?.toString() ??
                 adminText(context, 'إعلان', 'Announcement'),
           ),
