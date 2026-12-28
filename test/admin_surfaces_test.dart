@@ -721,6 +721,62 @@ void main() {
   );
 
   testWidgets(
+    'Release composer can create an Android TV draft',
+    (tester) async {
+      final harness = await _SurfaceHarness.create();
+      addTearDown(harness.dispose);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await _mountAtPhoneWidth(tester, harness);
+
+      await _selectBottomDestination(tester, 'الإصدارات');
+      final platform = find.byWidgetPredicate(
+        (widget) =>
+            widget is DropdownButtonFormField<String> &&
+            widget.decoration.labelText == 'المنصة',
+      );
+      expect(platform, findsOneWidget);
+      await tester.ensureVisible(platform);
+      await tester.tap(platform);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Android TV').last);
+      await _pumpFrames(tester);
+
+      expect(find.text('إضافة إصدار Android TV'), findsOneWidget);
+      await tester.enterText(_textFieldWithLabel('رقم الإصدار'), '2.4.0-tv');
+      await tester.enterText(_textFieldWithLabel('رقم البناء'), '1240');
+      await tester.enterText(
+        _textFieldWithLabel('رابط APK آمن HTTPS'),
+        'https://downloads.example.test/raven23-tv-2.4.0.apk',
+      );
+      await tester.enterText(
+        _textFieldWithLabel('ملاحظات الإصدار'),
+        'Android TV release.',
+      );
+      tester.testTextInput.hide();
+      await _pumpFrames(tester, frames: 6);
+
+      final save = find.text('حفظ كمسودة');
+      await tester.ensureVisible(save);
+      await _pumpFrames(tester, frames: 4);
+      await tester.tap(save);
+      await _pumpFrames(tester);
+
+      final request = harness.adapter.requests.lastWhere(
+        (request) =>
+            request.method == 'POST' && request.path == 'admin/releases',
+      );
+      expect(request.data['platform'], 'android_tv');
+      expect(request.data['version'], '2.4.0-tv');
+      expect(request.data['build_number'], 1240);
+      expect(request.data['grace_period_hours'], 168);
+      expect(request.data['download_url'],
+          'https://downloads.example.test/raven23-tv-2.4.0.apk');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'Runtime settings drawer editor persists maintenance mode and message',
     (tester) async {
       final harness = await _SurfaceHarness.create();

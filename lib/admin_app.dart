@@ -820,7 +820,11 @@ class AdminAppController extends ChangeNotifier {
     required String downloadUrl,
     required String releaseNotes,
     required bool forceUpdate,
+    String platform = 'android',
   }) async {
+    if (!const {'android', 'android_tv'}.contains(platform)) {
+      throw const AdminApiException('Unsupported release platform.');
+    }
     if (!can('releases.publish')) {
       throw const AdminApiException('Release management permission is required.');
     }
@@ -831,7 +835,7 @@ class AdminAppController extends ChangeNotifier {
     await client.postAdmin(
       'admin/releases',
       data: {
-        'platform': 'android',
+        'platform': platform,
         'channel': 'stable',
         'version': version.trim(),
         'build_number': buildNumber,
@@ -2265,6 +2269,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
   bool _grantingAdministrator = false;
   bool _creatingRelease = false;
   bool _forceUpdate = false;
+  String _releasePlatform = 'android';
 
   static const _grantablePermissions = <String>[
     'dashboard.read',
@@ -2518,7 +2523,15 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              adminText(context, 'إضافة إصدار Android', 'Add Android release'),
+              adminText(
+                context,
+                _releasePlatform == 'android_tv'
+                    ? 'إضافة إصدار Android TV'
+                    : 'إضافة إصدار Android',
+                _releasePlatform == 'android_tv'
+                    ? 'Add Android TV release'
+                    : 'Add Android release',
+              ),
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -2533,6 +2546,30 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
               style: const TextStyle(color: _muted, height: 1.4),
             ),
             const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              initialValue: _releasePlatform,
+              decoration: InputDecoration(
+                labelText: adminText(context, 'المنصة', 'Platform'),
+              ),
+              items: const [
+                DropdownMenuItem(
+                  value: 'android',
+                  child: Text('Android'),
+                ),
+                DropdownMenuItem(
+                  value: 'android_tv',
+                  child: Text('Android TV'),
+                ),
+              ],
+              onChanged: _creatingRelease
+                  ? null
+                  : (value) {
+                      if (value != null) {
+                        setState(() => _releasePlatform = value);
+                      }
+                    },
+            ),
+            const SizedBox(height: 12),
             TextField(
               controller: _releaseVersion,
               enabled: !_creatingRelease,
@@ -2666,6 +2703,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     setState(() => _creatingRelease = true);
     try {
       await state.createRelease(
+        platform: _releasePlatform,
         version: _releaseVersion.text,
         buildNumber: buildNumber,
         minimumSupportedBuild: minimumBuild,
@@ -2678,6 +2716,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       _releaseBuild.clear();
       _releaseMinimumBuild.clear();
       _releaseGraceHours.text = '168';
+      _releasePlatform = 'android';
       _releaseUrl.clear();
       _releaseNotes.clear();
       _forceUpdate = false;

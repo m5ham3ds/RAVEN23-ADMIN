@@ -278,6 +278,14 @@ void main() {
         releaseNotes: ' Maintenance and stability updates ',
         forceUpdate: false,
       );
+      await controller.createRelease(
+        platform: 'android_tv',
+        version: ' 2.4.0-tv ',
+        buildNumber: 1240,
+        downloadUrl: ' https://downloads.example.test/raven23-tv.apk ',
+        releaseNotes: ' Android TV release ',
+        forceUpdate: false,
+      );
       await controller.updateRelease(
         releaseId: 'release-8',
         platform: 'android',
@@ -294,11 +302,12 @@ void main() {
       await controller.updateReleaseStatus('release-8', 'restore');
 
       final requests = harness.adapter.requests;
-      expect(requests, hasLength(8));
+      expect(requests, hasLength(9));
       final expected = [
         ('POST', 'admin/administrators'),
         ('PATCH', 'admin/administrators/22/permissions'),
         ('DELETE', 'admin/administrators/22'),
+        ('POST', 'admin/releases'),
         ('POST', 'admin/releases'),
         ('PUT', 'admin/releases/release-8'),
         ('POST', 'admin/releases/release-8/publish'),
@@ -330,6 +339,17 @@ void main() {
         'force_update': false,
       });
       expect(_requestBody(requests[4]), {
+        'platform': 'android_tv',
+        'channel': 'stable',
+        'version': '2.4.0-tv',
+        'build_number': 1240,
+        'minimum_supported_build': null,
+        'grace_period_hours': 168,
+        'download_url': 'https://downloads.example.test/raven23-tv.apk',
+        'release_notes': 'Android TV release',
+        'force_update': false,
+      });
+      expect(_requestBody(requests[5]), {
         'platform': 'android',
         'channel': 'stable',
         'version': '2.4.1',
