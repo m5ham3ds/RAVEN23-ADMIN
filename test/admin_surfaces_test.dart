@@ -32,6 +32,7 @@ class _RecordedRequest {
 
 class _AdminSurfaceAdapter implements HttpClientAdapter {
   final List<_RecordedRequest> requests = [];
+  final List<Map<String, dynamic>> responses = [];
   final List<Map<String, dynamic>> announcements = [];
   final List<Map<String, dynamic>> releases = [];
   final List<Map<String, dynamic>> administrators = [];
@@ -263,6 +264,11 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
       ),
     );
     final response = _responseFor(options.method.toUpperCase(), path);
+    responses.add({
+      'method': options.method.toUpperCase(),
+      'path': path,
+      'body': response,
+    });
     return ResponseBody.fromString(
       jsonEncode(response),
       200,
@@ -557,19 +563,19 @@ void main() {
       });
       expect(harness.controller.can('notifications.publish'), isTrue);
       expect(harness.controller.can('notifications.delete'), isTrue);
-      final notificationResponse = await harness.controller.loadResource(
-        'admin/notifications',
-        permission: 'notifications.read',
+      await _mountAtPhoneWidth(tester, harness, height: 800);
+      await _selectBottomDestination(tester, 'الإشعارات');
+      final notificationResponse = harness.adapter.responses.lastWhere(
+        (response) =>
+            response['method'] == 'GET' &&
+            response['path'] == 'admin/notifications',
       );
-      expect(notificationResponse, isA<Map>());
       final notificationEnvelope =
-          Map<String, dynamic>.from(notificationResponse as Map);
+          Map<String, dynamic>.from(notificationResponse['body'] as Map);
       expect(notificationEnvelope['data'], isA<Map>());
       final notificationData =
           Map<String, dynamic>.from(notificationEnvelope['data'] as Map);
       expect(notificationData['announcements'], hasLength(1));
-      await _mountAtPhoneWidth(tester, harness, height: 800);
-      await _selectBottomDestination(tester, 'الإشعارات');
       expect(
         harness.adapter.requests.any(
           (request) =>
@@ -686,19 +692,19 @@ void main() {
         'release_notes': 'Original notes',
       });
       expect(harness.controller.can('releases.publish'), isTrue);
-      final releaseResponse = await harness.controller.loadResource(
-        'admin/releases',
-        permission: 'releases.read',
+      await _mountAtPhoneWidth(tester, harness, height: 800);
+      await _selectBottomDestination(tester, 'الإصدارات');
+      final releaseResponse = harness.adapter.responses.lastWhere(
+        (response) =>
+            response['method'] == 'GET' &&
+            response['path'] == 'admin/releases',
       );
-      expect(releaseResponse, isA<Map>());
       final releaseEnvelope =
-          Map<String, dynamic>.from(releaseResponse as Map);
+          Map<String, dynamic>.from(releaseResponse['body'] as Map);
       expect(releaseEnvelope['data'], isA<Map>());
       final releaseData =
           Map<String, dynamic>.from(releaseEnvelope['data'] as Map);
       expect(releaseData['items'], hasLength(1));
-      await _mountAtPhoneWidth(tester, harness, height: 800);
-      await _selectBottomDestination(tester, 'الإصدارات');
       await _pumpFrames(tester, frames: 8);
       expect(find.text('1.0.0'), findsOneWidget);
 
