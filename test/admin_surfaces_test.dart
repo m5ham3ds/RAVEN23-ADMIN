@@ -400,15 +400,15 @@ Future<void> _scrollResourcePageTo(
   );
   expect(pageScroll, findsOneWidget);
 
-  final pageScrollable = find.descendant(
-    of: pageScroll,
+  final pageScrollable = find.ancestor(
+    of: target,
     matching: find.byType(Scrollable),
   ).first;
   expect(pageScrollable, findsOneWidget);
 
-  // Scroll the resource page's own Scrollable. Starting a gesture at an
-  // arbitrary point in the page can land on a nested TextField Scrollable,
-  // leaving the parent list in place while the target remains off-screen.
+  // Select the nearest Scrollable ancestor of the action itself. Descendant
+  // searches can select an unrelated editable TextField Scrollable instead
+  // of the ListView that actually contains the release/announcement/admin card.
   await tester.scrollUntilVisible(
     target,
     260,
