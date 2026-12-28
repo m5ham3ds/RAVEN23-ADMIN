@@ -686,6 +686,7 @@ void main() {
       final versionField = draftFields.at(0);
       final buildField = draftFields.at(1);
       final minimumBuildField = draftFields.at(2);
+      expect(minimumBuildField, findsOneWidget);
       final downloadUrlField = draftFields.at(3);
       final releaseNotesField = draftFields.at(4);
       await tester.enterText(versionField, '1.1.0');
