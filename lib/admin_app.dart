@@ -2245,6 +2245,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
           onRefresh: _refresh,
           color: _accent,
           child: ListView(
+            key: const ValueKey('admin-resource-page-scroll'),
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(margin, 22, margin, 36),
             children: [
