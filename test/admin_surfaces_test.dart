@@ -377,12 +377,15 @@ Future<void> _scrollResourcePageTo(
   );
   expect(pageScroll, findsOneWidget);
 
-  final scrollable = find.descendant(
+  final scrollables = find.descendant(
     of: pageScroll,
     matching: find.byType(Scrollable),
   );
-  expect(scrollable, findsOneWidget);
-  final position = tester.state<ScrollableState>(scrollable).position;
+  expect(scrollables, findsAtLeastNWidgets(1));
+  // The page ListView is the first Scrollable; TextFields later in the page
+  // contribute their own nested editable Scrollables.
+  final position =
+      tester.state<ScrollableState>(scrollables.first).position;
 
   // Resource pages use an eager ListView(children: [...]), so all result
   // cards are present once their FutureBuilder has completed. Move the page
