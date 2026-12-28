@@ -2596,6 +2596,15 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
             )
           : null;
       final statusButton = _releaseActionButton(context, item, controller);
+      assert(() {
+        debugPrint(
+          'ADMIN_RELEASE_ACTION page=${identityHashCode(this)} '
+          'id=${item['id']} status=${item['status']} '
+          'canEditDraft=$canEditDraft editButton=${editButton != null} '
+          'statusButton=${statusButton != null}',
+        );
+        return true;
+      }());
       trailing = editButton != null && statusButton != null
           ? Row(
               mainAxisSize: MainAxisSize.min,
@@ -3301,11 +3310,14 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         : <dynamic>[];
     assert(() {
       debugPrint(
-        'ADMIN_RENDER endpoint=${widget.endpoint} rawType=${raw.runtimeType} '
+        'ADMIN_RENDER endpoint=${widget.endpoint} page=${identityHashCode(this)} '
+        'controller=${identityHashCode(context.read<AdminAppController>())} '
+        'rawType=${raw.runtimeType} '
         'rawKeys=${raw is Map ? raw.keys.toList() : '-'} '
         'rootType=${root.runtimeType} '
         'rootKeys=${root?.keys.toList() ?? '-'} '
         'announcements=${announcements.length} '
+        'metrics=${metricCards.length} '
         'itemsType=${root?['items']?.runtimeType}',
       );
       return true;
@@ -3382,6 +3394,18 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     final announcementsView = announcements.isEmpty
         ? null
         : _announcementSection(announcements);
+    assert(() {
+      debugPrint(
+        'ADMIN_BRANCH endpoint=${widget.endpoint} page=${identityHashCode(this)} '
+        'controller=${identityHashCode(context.read<AdminAppController>())} '
+        'dataType=${data.runtimeType} '
+        'listLength=${data is List ? data.length : '-'} '
+        'metrics=${metricCards.length} '
+        'announcementView=${announcementsView != null} '
+        'runtimeEditor=${runtimeEditor != null}',
+      );
+      return true;
+    }());
 
     if (data is List && metricCards.isNotEmpty) {
       return Column(
@@ -3469,6 +3493,15 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
 
   Widget _announcementSection(List<dynamic> announcements) {
     final controller = context.read<AdminAppController>();
+    assert(() {
+      debugPrint(
+        'ADMIN_ANNOUNCEMENT_SECTION page=${identityHashCode(this)} '
+        'controller=${identityHashCode(controller)} '
+        'count=${announcements.length} '
+        'firstTitle=${announcements.isNotEmpty && announcements.first is Map ? announcements.first['title'] : '-'}',
+      );
+      return true;
+    }());
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
