@@ -703,6 +703,7 @@ void main() {
       expect(harness.adapter.announcements.single['title'], 'Updated announcement');
 
       final delete = _resourcePageIcon(Icons.delete_outline);
+      await _pumpUntilFinder(tester, delete);
       await _scrollResourcePageTo(tester, delete);
       await tester.tap(delete);
       await _pumpFrames(tester, frames: 4);
@@ -831,6 +832,7 @@ void main() {
       expect(updateRequest.data['minimum_supported_build'], isNull);
 
       final publishDraft = _resourcePageIcon(Icons.publish);
+      await _pumpUntilFinder(tester, publishDraft);
       await _scrollResourcePageTo(tester, publishDraft);
       await tester.tap(publishDraft);
       await _pumpFrames(tester, frames: 4);
@@ -869,13 +871,15 @@ void main() {
       );
       expect(harness.adapter.releases.single['status'], 'published');
 
+      final blockRelease = _resourcePageIcon(Icons.block);
+      await _pumpUntilFinder(tester, blockRelease);
+
       final releaseGetsBeforeBlock = harness.adapter.requests
           .where((request) =>
               request.method == 'GET' &&
               request.path == 'admin/releases')
           .length;
       expect(harness.controller.can('releases.restore'), isTrue);
-      final blockRelease = _resourcePageIcon(Icons.block);
       await _scrollResourcePageTo(tester, blockRelease);
       await tester.tap(blockRelease);
       await _pumpFrames(tester, frames: 4);
@@ -988,6 +992,7 @@ void main() {
       expect(harness.adapter.administrators.single['permissions'], contains('users.read'));
 
       final revoke = _resourcePageIcon(Icons.person_remove_alt_1_outlined);
+      await _pumpUntilFinder(tester, revoke);
       await _scrollResourcePageTo(tester, revoke);
       await tester.tap(revoke);
       await _pumpFrames(tester, frames: 4);
