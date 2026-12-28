@@ -319,6 +319,8 @@ class _SurfaceHarness {
         'admins.read',
         'admins.update_permissions',
         'admins.revoke',
+        'config.read',
+        'config.write',
       },
     );
     return _SurfaceHarness(controller, adapter, dio);
@@ -839,7 +841,7 @@ void main() {
       // workflow verifies the existing draft's validation and saved payload.
       setDialogText(0, '1.1.0');
       setDialogText(1, '110');
-      setDialogText(2, '400');
+      setDialogText(2, '100');
       setDialogText(3, '168');
       setDialogText(4, 'https://downloads.example.test/raven-1.1.0.apk');
       setDialogText(5, 'Updated release notes');
@@ -861,7 +863,7 @@ void main() {
         'https://downloads.example.test/raven-1.1.0.apk',
       );
       expect(updateRequest.data['release_notes'], 'Updated release notes');
-      expect(updateRequest.data['minimum_supported_build'], 400);
+      expect(updateRequest.data['minimum_supported_build'], 100);
       expect(updateRequest.data['grace_period_hours'], 168);
 
       final publishDraft = _resourcePageIcon(Icons.publish);

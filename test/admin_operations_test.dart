@@ -335,6 +335,7 @@ void main() {
         'version': '2.4.1',
         'build_number': 241,
         'minimum_supported_build': 220,
+        'grace_period_hours': 168,
         'download_url': 'https://downloads.example.test/raven23-2.4.1.apk',
         'release_notes': 'Bug fixes',
         'force_update': true,
