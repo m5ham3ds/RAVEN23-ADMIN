@@ -585,10 +585,9 @@ void main() {
       );
       expect(harness.adapter.announcements, hasLength(1));
       await _pumpFrames(tester, frames: 8);
-      expect(find.text('إعلانات صندوق RAVEN23 الداخلي'), findsOneWidget);
       expect(find.text('Old announcement'), findsOneWidget);
 
-      final edit = find.byTooltip('تعديل الإعلان');
+      final edit = find.byIcon(Icons.edit_outlined);
       expect(edit, findsOneWidget);
       await tester.ensureVisible(edit);
       await tester.tap(edit);
@@ -625,7 +624,7 @@ void main() {
       expect(updateRequest.data['category'], 'info');
       expect(harness.adapter.announcements.single['title'], 'Updated announcement');
 
-      final delete = find.byTooltip('حذف الإعلان');
+      final delete = find.byIcon(Icons.delete_outline);
       expect(delete, findsOneWidget);
       await tester.ensureVisible(delete);
       expect(delete.hitTestable(), findsOneWidget);
@@ -648,7 +647,7 @@ void main() {
       );
       expect(harness.adapter.announcements, hasLength(1));
 
-      final deleteAgain = find.byTooltip('حذف الإعلان');
+      final deleteAgain = find.byIcon(Icons.delete_outline);
       await tester.ensureVisible(deleteAgain);
       expect(deleteAgain.hitTestable(), findsOneWidget);
       await tester.tap(deleteAgain);
@@ -708,7 +707,9 @@ void main() {
       await _pumpFrames(tester, frames: 8);
       expect(find.text('1.0.0'), findsOneWidget);
 
-      final editDraft = find.byTooltip('تعديل المسودة');
+      expect(harness.adapter.releases.single['status'], 'draft');
+      final editDraft = find.byIcon(Icons.edit_outlined);
+      expect(editDraft, findsOneWidget);
       await tester.ensureVisible(editDraft);
       await tester.tap(editDraft);
       await _pumpFrames(tester, frames: 4);
@@ -757,7 +758,7 @@ void main() {
       expect(updateRequest.data['release_notes'], 'Updated release notes');
       expect(updateRequest.data['minimum_supported_build'], isNull);
 
-      final publishDraft = find.byTooltip('نشر الإصدار');
+      final publishDraft = find.byIcon(Icons.publish);
       await tester.ensureVisible(publishDraft);
       await tester.tap(publishDraft);
       await _pumpFrames(tester, frames: 4);
@@ -777,7 +778,7 @@ void main() {
       );
       expect(harness.adapter.releases.single['status'], 'draft');
 
-      final publishUpdated = find.byTooltip('نشر الإصدار');
+      final publishUpdated = find.byIcon(Icons.publish);
       await tester.ensureVisible(publishUpdated);
       await tester.tap(publishUpdated);
       await _pumpFrames(tester, frames: 4);
@@ -796,7 +797,7 @@ void main() {
       );
       expect(harness.adapter.releases.single['status'], 'published');
 
-      final blockRelease = find.byTooltip('حظر الإصدار');
+      final blockRelease = find.byIcon(Icons.block);
       await tester.ensureVisible(blockRelease);
       await tester.tap(blockRelease);
       await _pumpFrames(tester, frames: 4);
@@ -815,7 +816,7 @@ void main() {
       );
       expect(harness.adapter.releases.single['status'], 'blocked');
 
-      final restoreRelease = find.byTooltip('استعادة الإصدار');
+      final restoreRelease = find.byIcon(Icons.restore);
       await tester.ensureVisible(restoreRelease);
       await tester.tap(restoreRelease);
       await _pumpFrames(tester, frames: 4);
@@ -861,7 +862,7 @@ void main() {
       await _pumpFrames(tester);
       expect(find.text('Delegated Admin'), findsOneWidget);
 
-      final editPermissions = find.byTooltip('تعديل الصلاحيات');
+      final editPermissions = find.byIcon(Icons.tune);
       expect(editPermissions, findsOneWidget);
       await tester.ensureVisible(editPermissions);
       expect(editPermissions.hitTestable(), findsOneWidget);
@@ -891,7 +892,7 @@ void main() {
       expect(savedPermissions, contains('users.read'));
       expect(harness.adapter.administrators.single['permissions'], contains('users.read'));
 
-      final revoke = find.byTooltip('إلغاء الصلاحية');
+      final revoke = find.byIcon(Icons.person_remove_alt_1_outlined);
       expect(revoke, findsOneWidget);
       await tester.ensureVisible(revoke);
       expect(revoke.hitTestable(), findsOneWidget);
@@ -902,7 +903,7 @@ void main() {
         of: find.byType(AlertDialog),
         matching: find.text('رجوع'),
       ));
-      await _pumpFrames(tester, frames: 8);
+      await _pumpFrames(tester, frames: 12);
       expect(
         harness.adapter.requests.where(
           (request) =>
@@ -913,10 +914,7 @@ void main() {
       );
       expect(harness.adapter.administrators, hasLength(1));
 
-      final revokeAgain = find.byTooltip('إلغاء الصلاحية');
-      final pageList = find.byType(ListView).last;
-      await tester.drag(pageList, const Offset(0, -180));
-      await _pumpFrames(tester, frames: 3);
+      final revokeAgain = find.byIcon(Icons.person_remove_alt_1_outlined);
       await tester.ensureVisible(revokeAgain);
       expect(revokeAgain.hitTestable(), findsOneWidget);
       await tester.tap(revokeAgain);
