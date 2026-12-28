@@ -304,7 +304,18 @@ class _SurfaceHarness {
       displayName: 'Surface Test Owner',
       email: 'surface-owner@example.test',
       role: 'owner',
-      permissions: {},
+      permissions: {
+        'notifications.read',
+        'notifications.publish',
+        'notifications.delete',
+        'releases.read',
+        'releases.publish',
+        'releases.block',
+        'releases.restore',
+        'admins.read',
+        'admins.update_permissions',
+        'admins.revoke',
+      },
     );
     return _SurfaceHarness(controller, adapter, dio);
   }
@@ -544,6 +555,8 @@ void main() {
         'status': 'published',
         'published_at': '2026-12-27T10:00:00Z',
       });
+      expect(harness.controller.can('notifications.publish'), isTrue);
+      expect(harness.controller.can('notifications.delete'), isTrue);
       await _mountAtPhoneWidth(tester, harness, height: 800);
       await _selectBottomDestination(tester, 'الإشعارات');
       expect(
@@ -554,6 +567,7 @@ void main() {
         isTrue,
       );
       expect(harness.adapter.announcements, hasLength(1));
+      expect(find.text('Old announcement'), findsOneWidget);
 
       final edit = find.byTooltip('تعديل الإعلان');
       expect(edit, findsOneWidget);
@@ -673,20 +687,23 @@ void main() {
       );
       expect(draftFields, findsNWidgets(5));
 
-      await tester.enterText(draftFields.at(0), '1.1.0');
-      tester.testTextInput.hide();
-      await _pumpFrames(tester, frames: 2);
-      await tester.enterText(draftFields.at(1), '110');
-      tester.testTextInput.hide();
-      await _pumpFrames(tester, frames: 2);
-      await tester.enterText(
-        draftFields.at(3),
-        'https://downloads.example.test/raven-1.1.0.apk',
-      );
-      tester.testTextInput.hide();
-      await _pumpFrames(tester, frames: 2);
-      await tester.enterText(draftFields.at(4), 'Updated release notes');
-      tester.testTextInput.hide();
+      void setDialogText(int index, String value) {
+        final field = tester.widget<TextField>(draftFields.at(index));
+        final controller = field.controller;
+        expect(controller, isNotNull);
+        controller!.value = TextEditingValue(
+          text: value,
+          selection: TextSelection.collapsed(offset: value.length),
+        );
+        field.onChanged?.call(value);
+      }
+
+      // The creation workflow separately covers keyboard input; this edit
+      // workflow verifies the existing draft's validation and saved payload.
+      setDialogText(0, '1.1.0');
+      setDialogText(1, '110');
+      setDialogText(3, 'https://downloads.example.test/raven-1.1.0.apk');
+      setDialogText(4, 'Updated release notes');
       await _pumpFrames(tester, frames: 5);
       final saveDraft = find.descendant(
         of: find.byType(AlertDialog),
@@ -852,7 +869,7 @@ void main() {
         of: find.byType(AlertDialog),
         matching: find.text('رجوع'),
       ));
-      await _pumpFrames(tester, frames: 4);
+      await tester.pumpAndSettle();
       expect(
         harness.adapter.requests.where(
           (request) =>
