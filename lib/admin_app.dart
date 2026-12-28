@@ -940,7 +940,22 @@ class AdminAppController extends ChangeNotifier {
     if (client == null) {
       throw const AdminApiException('The administrator API is not configured.');
     }
-    return client.getAdmin(endpoint, queryParameters: query);
+    final result = await client.getAdmin(endpoint, queryParameters: query);
+    assert(() {
+      if (endpoint == 'admin/releases') {
+        final data = result is Map ? result['data'] : null;
+        final items = data is Map ? data['items'] : null;
+        final first = items is List && items.isNotEmpty ? items.first : null;
+        debugPrint(
+          'ADMIN_LOAD_RESOURCE_DONE endpoint=$endpoint '
+          'dataType=${result.runtimeType} '
+          'itemCount=${items is List ? items.length : '-'} '
+          'firstStatus=${first is Map ? first['status'] : '-'}',
+        );
+      }
+      return true;
+    }());
+    return result;
   }
 
   Future<void> logout() async {
