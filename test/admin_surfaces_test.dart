@@ -544,6 +544,7 @@ void main() {
       final reason = _textFieldWithLabel('سبب الحظر');
       expect(reason, findsOneWidget);
       await tester.enterText(reason, 'Repeated abuse reports');
+      await tester.pump();
       expect(
         tester.widget<TextField>(reason).controller?.text,
         'Repeated abuse reports',

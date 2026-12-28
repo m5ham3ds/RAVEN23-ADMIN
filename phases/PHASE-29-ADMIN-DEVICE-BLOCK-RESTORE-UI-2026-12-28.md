@@ -31,3 +31,6 @@ The first repaired-source run passed source formatting and reached Flutter analy
 ## CI failure repair — confirmation button visibility
 
 The current Android CI passed format and Flutter analysis, then the device widget test failed because no block POST had been recorded after a tap on the confirmation label in a 320 px layout. The test now asserts the entered reason, verifies the `FilledButton` is enabled, scrolls the button into view, waits for the dialog route to close, and then verifies the recorded POST and payload. This catches a real narrow-screen interaction regression rather than assuming the tap was delivered.
+
+
+The next run showed the test was checking the block button before the `StatefulBuilder` had processed the `TextField.onChanged` callback. The entered text was already correct; the test now pumps one frame before asserting that the button is enabled and tapping it. No production UI or API logic changed in this timing-only repair.
