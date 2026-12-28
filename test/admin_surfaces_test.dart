@@ -400,19 +400,39 @@ Future<void> _scrollResourcePageTo(
   );
   expect(pageScroll, findsOneWidget);
 
-  final pageScrollable = find.ancestor(
-    of: target,
+  final scrollables = find.descendant(
+    of: pageScroll,
     matching: find.byType(Scrollable),
-  ).first;
-  expect(pageScrollable, findsOneWidget);
+  );
+  final scrollableCount = scrollables.evaluate().length;
+  expect(scrollableCount, greaterThan(0));
 
-  // Select the nearest Scrollable ancestor of the action itself. Descendant
-  // searches can select an unrelated editable TextField Scrollable instead
-  // of the ListView that actually contains the release/announcement/admin card.
+  // The page ListView and editable TextFields can each own a Scrollable.
+  // Select the page viewport by its largest viewportDimension instead of
+  // assuming the first descendant is the outer resource-page ListView.
+  Finder? pageScrollable;
+  var largestViewport = -1.0;
+  for (var index = 0; index < scrollableCount; index++) {
+    final candidate = scrollables.at(index);
+    final position = tester.state<ScrollableState>(candidate).position;
+    if (position.hasViewportDimension &&
+        position.viewportDimension > largestViewport) {
+      largestViewport = position.viewportDimension;
+      pageScrollable = candidate;
+    }
+  }
+  expect(pageScrollable, isNotNull);
+  debugPrint(
+    'RESOURCE_PAGE_SCROLL viewport=$largestViewport '
+    'scrollables=$scrollableCount targetCount=${target.evaluate().length}',
+  );
+
+  // The target may not be built until the page is scrolled to its section,
+  // so locate the viewport from the stable page key rather than the target.
   await tester.scrollUntilVisible(
     target,
     260,
-    scrollable: pageScrollable,
+    scrollable: pageScrollable!,
     maxScrolls: maxScrolls,
     duration: const Duration(milliseconds: 80),
   );
