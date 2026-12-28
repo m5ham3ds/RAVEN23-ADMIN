@@ -2322,10 +2322,32 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     assert(() {
       debugPrint(
         'ADMIN_REFRESH_START endpoint=${widget.endpoint} '
-        'state=${identityHashCode(this)} mounted=$mounted',
+        'state=${identityHashCode(this)} mounted=$mounted '
+        'future=${identityHashCode(refreshFuture)}',
       );
       return true;
     }());
+    unawaited(refreshFuture.then<void>(
+      (_) {
+        assert(() {
+          debugPrint(
+            'ADMIN_REFRESH_FUTURE_COMPLETE endpoint=${widget.endpoint} '
+            'state=${identityHashCode(this)} mounted=$mounted '
+            'future=${identityHashCode(refreshFuture)}',
+          );
+          return true;
+        }());
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        assert(() {
+          debugPrint(
+            'ADMIN_REFRESH_FUTURE_ERROR endpoint=${widget.endpoint} '
+            'state=${identityHashCode(this)} error=$error',
+          );
+          return true;
+        }());
+      },
+    ));
     setState(() => _future = refreshFuture);
     try {
       final result = await refreshFuture;
@@ -2409,8 +2431,29 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                 )
               else
                 FutureBuilder<dynamic>(
+                  key: ObjectKey(_future),
                   future: _future,
                   builder: (context, snapshot) {
+                    assert(() {
+                      if (widget.endpoint == 'admin/releases') {
+                        final value = snapshot.data;
+                        final data = value is Map ? value['data'] : null;
+                        final items = data is Map ? data['items'] : null;
+                        final first = items is List && items.isNotEmpty
+                            ? items.first
+                            : null;
+                        debugPrint(
+                          'ADMIN_FUTUREBUILDER endpoint=${widget.endpoint} '
+                          'state=${identityHashCode(this)} '
+                          'future=${identityHashCode(_future)} '
+                          'connection=${snapshot.connectionState} '
+                          'hasError=${snapshot.hasError} '
+                          'itemCount=${items is List ? items.length : '-'} '
+                          'firstStatus=${first is Map ? first['status'] : '-'}',
+                        );
+                      }
+                      return true;
+                    }());
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const Padding(
                         padding: EdgeInsets.all(48),
