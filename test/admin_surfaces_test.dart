@@ -864,6 +864,10 @@ void main() {
       );
       expect(harness.adapter.releases.single['status'], 'blocked');
 
+      // Publish and block each report success through ScaffoldMessenger.
+      // Let the queued snack bars finish before targeting the next card action.
+      await tester.pump(const Duration(seconds: 9));
+      await _pumpFrames(tester, frames: 4);
       final restoreRelease = find.byIcon(Icons.restore);
       await _scrollResourcePageTo(tester, restoreRelease);
       await tester.tap(restoreRelease);
