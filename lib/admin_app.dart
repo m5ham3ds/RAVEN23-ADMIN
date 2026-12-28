@@ -985,7 +985,7 @@ class _RavenAdminBootstrapState extends State<RavenAdminBootstrap> {
 
 /// The ADMIN application view, separated from secure-storage bootstrap so the
 /// real navigation and responsive layouts can be exercised in widget tests.
-class RavenAdminApp extends StatelessWidget {
+class RavenAdminApp extends StatefulWidget {
   const RavenAdminApp({
     required this.controller,
     super.key,
@@ -994,28 +994,74 @@ class RavenAdminApp extends StatelessWidget {
   final AdminAppController controller;
 
   @override
+  State<RavenAdminApp> createState() => _RavenAdminAppState();
+}
+
+class _RavenAdminAppState extends State<RavenAdminApp> {
+  late Locale _locale;
+
+  @override
+  void initState() {
+    super.initState();
+    _locale = widget.controller.locale;
+    widget.controller.addListener(_handleControllerChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant RavenAdminApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller == widget.controller) return;
+    oldWidget.controller.removeListener(_handleControllerChange);
+    _locale = widget.controller.locale;
+    widget.controller.addListener(_handleControllerChange);
+  }
+
+  void _handleControllerChange() {
+    final nextLocale = widget.controller.locale;
+    if (!mounted || nextLocale == _locale) return;
+    setState(() => _locale = nextLocale);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_handleControllerChange);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<AdminAppController>.value(
-      value: controller,
-      child: Consumer<AdminAppController>(
-        builder: (context, state, child) => MaterialApp(
-          title: 'RAVEN23 ADMIN',
-          debugShowCheckedModeBanner: false,
-          theme: _adminTheme(),
-          locale: state.locale,
-          supportedLocales: const [Locale('ar'), Locale('en')],
-          localizationsDelegates: const [
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          home: state.isRestoring
-              ? const _RestorePage()
-              : state.session == null
-                  ? const _AdminSignInPage()
-                  : const _AdminShell(),
-        ),
+      value: widget.controller,
+      child: MaterialApp(
+        title: 'RAVEN23 ADMIN',
+        debugShowCheckedModeBanner: false,
+        theme: _adminTheme(),
+        locale: _locale,
+        supportedLocales: const [Locale('ar'), Locale('en')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: const _AdminAppHome(),
       ),
+    );
+  }
+}
+
+/// Keeps session routing reactive inside the existing Navigator instead of
+/// rebuilding MaterialApp (and replacing its Navigator) for every API update.
+class _AdminAppHome extends StatelessWidget {
+  const _AdminAppHome();
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<AdminAppController>(
+      builder: (context, state, child) {
+        if (state.isRestoring) return const _RestorePage();
+        if (state.session == null) return const _AdminSignInPage();
+        return const _AdminShell();
+      },
     );
   }
 }
