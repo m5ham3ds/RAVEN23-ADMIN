@@ -422,9 +422,23 @@ Future<void> _scrollResourcePageTo(
     }
   }
   expect(pageScrollable, isNotNull);
+
+  // A successful edit/update can leave a SnackBar over the bottom of the
+  // resource page. Dismiss current and queued feedback before trying to tap
+  // the next record action; otherwise it can remain present but not hittable.
+  final messengers = find.byType(ScaffoldMessenger);
+  if (messengers.evaluate().isNotEmpty) {
+    final messenger =
+        tester.state<ScaffoldMessengerState>(messengers.first);
+    messenger.removeCurrentSnackBar();
+    messenger.clearSnackBars();
+    await _pumpFrames(tester, frames: 6);
+  }
+
   debugPrint(
     'RESOURCE_PAGE_SCROLL viewport=$largestViewport '
-    'scrollables=$scrollableCount targetCount=${target.evaluate().length}',
+    'scrollables=$scrollableCount targetCount=${target.evaluate().length} '
+    'snackBars=${find.byType(SnackBar).evaluate().length}',
   );
 
   // The target may not be built until the page is scrolled to its section,
@@ -436,7 +450,7 @@ Future<void> _scrollResourcePageTo(
     maxScrolls: maxScrolls,
     duration: const Duration(milliseconds: 80),
   );
-  await _pumpFrames(tester, frames: 3);
+  await _pumpFrames(tester, frames: 6);
   expect(
     target.hitTestable(),
     findsOneWidget,
