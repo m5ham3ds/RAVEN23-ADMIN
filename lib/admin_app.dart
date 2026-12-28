@@ -3317,7 +3317,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         'rootType=${root.runtimeType} '
         'rootKeys=${root?.keys.toList() ?? '-'} '
         'announcements=${announcements.length} '
-        'metrics=${metricCards.length} '
+        'summaryKeys=${metrics?.keys.toList() ?? '-'} '
         'itemsType=${root?['items']?.runtimeType}',
       );
       return true;
