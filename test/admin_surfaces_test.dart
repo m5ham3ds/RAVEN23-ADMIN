@@ -357,21 +357,32 @@ Future<void> _scrollPageUntilFinderBuilt(
   Finder finder, {
   int maxAttempts = 12,
 }) async {
-  // The drawer's ListView is mounted offstage before the page ListView.
-  // Use the last ListView so scrolling targets the active resource page.
-  final pageList = find.byType(ListView).last;
-  final viewportHeight = tester.view.physicalSize.height;
+  // Ignore the Drawer ListView and other offstage scrollables.
+  final visiblePageLists = find.byType(ListView).hitTestable();
+  expect(
+    visiblePageLists,
+    findsAtLeastNWidgets(1),
+    reason: 'A visible page scrollable is required for this interaction.',
+  );
+  final pageList = visiblePageLists.first;
   for (var attempt = 0; attempt < maxAttempts; attempt++) {
-    if (finder.evaluate().isNotEmpty) {
+    if (finder.hitTestable().evaluate().isNotEmpty) return;
+
+    if (finder.evaluate().isEmpty) {
+      await tester.drag(pageList, const Offset(0, -280));
+    } else {
       final rect = tester.getRect(finder);
-      if (rect.top >= 0 && rect.bottom <= viewportHeight - 90) return;
+      final viewportHeight = tester.view.physicalSize.height;
       final delta = rect.bottom > viewportHeight - 90 ? -280.0 : 280.0;
       await tester.drag(pageList, Offset(0, delta));
-    } else {
-      await tester.drag(pageList, const Offset(0, -280));
     }
     await _pumpFrames(tester, frames: 4);
   }
+  expect(
+    finder.hitTestable(),
+    findsOneWidget,
+    reason: 'The requested action must be visible and tappable after scrolling.',
+  );
 }
 
 Future<void> _selectBottomDestination(
@@ -697,13 +708,10 @@ void main() {
 
       final versionField = _dialogTextFieldWithLabel('رقم الإصدار');
       final buildField = _dialogTextFieldWithLabel('رقم البناء');
-      final minimumBuildField =
-          _dialogTextFieldWithLabel('أقل بناء مدعوم (اختياري)');
       final downloadUrlField = _dialogTextFieldWithLabel('رابط التنزيل HTTPS');
       final releaseNotesField = _dialogTextFieldWithLabel('ملاحظات الإصدار');
       expect(versionField, findsOneWidget);
       expect(buildField, findsOneWidget);
-      expect(minimumBuildField, findsOneWidget);
       expect(downloadUrlField, findsOneWidget);
       expect(releaseNotesField, findsOneWidget);
 
@@ -739,6 +747,7 @@ void main() {
         'https://downloads.example.test/raven-1.1.0.apk',
       );
       expect(updateRequest.data['release_notes'], 'Updated release notes');
+      expect(updateRequest.data['minimum_supported_build'], isNull);
 
       final publishDraft = find.byTooltip('نشر الإصدار');
       await _scrollPageUntilFinderBuilt(tester, publishDraft);
