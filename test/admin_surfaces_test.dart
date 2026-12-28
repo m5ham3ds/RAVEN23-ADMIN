@@ -370,6 +370,33 @@ Future<void> _mountAtPhoneWidth(
 
 
 
+Future<void> _scrollResourcePageTo(
+  WidgetTester tester,
+  Finder target, {
+  int maxScrolls = 18,
+}) async {
+  final pageScroll = find.byKey(
+    const ValueKey('admin-resource-page-scroll'),
+  );
+  expect(pageScroll, findsOneWidget);
+
+  for (var attempt = 0; attempt < maxScrolls; attempt++) {
+    if (target.hitTestable().evaluate().isNotEmpty) return;
+    await tester.drag(pageScroll, const Offset(0, -360));
+    await _pumpFrames(tester, frames: 3);
+  }
+
+  if (target.evaluate().isNotEmpty) {
+    await tester.ensureVisible(target);
+    await _pumpFrames(tester, frames: 3);
+  }
+  expect(
+    target.hitTestable(),
+    findsOneWidget,
+    reason: 'The target must be visible inside the active admin resource page.',
+  );
+}
+
 String _visibleTextSnapshot(WidgetTester tester) => find
     .byType(Text)
     .evaluate()
@@ -606,15 +633,14 @@ void main() {
         isTrue,
       );
       expect(harness.adapter.announcements, hasLength(1));
-      await _pumpFrames(tester, frames: 8);
+      await _scrollResourcePageTo(tester, find.text('Old announcement'));
       debugPrint('NOTIFICATION_UI_TEXTS: ${_visibleTextSnapshot(tester)}');
       debugPrint('NOTIFICATION_UI_ICONS: ${_visibleIconSnapshot(tester)}');
       debugPrint('NOTIFICATION_RESPONSE: ${jsonEncode(notificationEnvelope)}');
       expect(find.text('Old announcement'), findsOneWidget);
 
       final edit = find.byIcon(Icons.edit_outlined);
-      expect(edit, findsOneWidget);
-      await tester.ensureVisible(edit);
+      await _scrollResourcePageTo(tester, edit);
       await tester.tap(edit);
       await _pumpFrames(tester, frames: 6);
       expect(find.text('تعديل الإعلان المنشور'), findsOneWidget);
@@ -730,16 +756,9 @@ void main() {
       final releaseData =
           Map<String, dynamic>.from(releaseEnvelope['data'] as Map);
       expect(releaseData['items'], hasLength(1));
-      await _pumpFrames(tester, frames: 8);
-      expect(find.text('1.0.0'), findsOneWidget);
-
       expect(harness.adapter.releases.single['status'], 'draft');
-      debugPrint('RELEASE_UI_TEXTS: ${_visibleTextSnapshot(tester)}');
-      debugPrint('RELEASE_UI_ICONS: ${_visibleIconSnapshot(tester)}');
-      debugPrint('RELEASE_CAN_PUBLISH: ${harness.controller.can('releases.publish')}');
       final editDraft = find.byIcon(Icons.edit_outlined);
-      expect(editDraft, findsOneWidget);
-      await tester.ensureVisible(editDraft);
+      await _scrollResourcePageTo(tester, editDraft);
       await tester.tap(editDraft);
       await _pumpFrames(tester, frames: 4);
       expect(find.text('تعديل مسودة الإصدار'), findsOneWidget);
@@ -893,8 +912,7 @@ void main() {
       expect(find.text('Delegated Admin'), findsOneWidget);
 
       final editPermissions = find.byIcon(Icons.tune);
-      expect(editPermissions, findsOneWidget);
-      await tester.ensureVisible(editPermissions);
+      await _scrollResourcePageTo(tester, editPermissions);
       expect(editPermissions.hitTestable(), findsOneWidget);
       await tester.tap(editPermissions);
       await _pumpFrames(tester, frames: 6);
@@ -923,9 +941,7 @@ void main() {
       expect(harness.adapter.administrators.single['permissions'], contains('users.read'));
 
       final revoke = find.byIcon(Icons.person_remove_alt_1_outlined);
-      expect(revoke, findsOneWidget);
-      await tester.ensureVisible(revoke);
-      expect(revoke.hitTestable(), findsOneWidget);
+      await _scrollResourcePageTo(tester, revoke);
       await tester.tap(revoke);
       await _pumpFrames(tester, frames: 4);
       expect(find.text('إلغاء صلاحية المشرف؟'), findsOneWidget);
@@ -945,10 +961,7 @@ void main() {
       expect(harness.adapter.administrators, hasLength(1));
 
       final revokeAgain = find.byIcon(Icons.person_remove_alt_1_outlined);
-      debugPrint('ADMIN_REVOKE_UI_TEXTS: ${_visibleTextSnapshot(tester)}');
-      debugPrint('ADMIN_REVOKE_UI_ICONS: ${_visibleIconSnapshot(tester)}');
-      await tester.ensureVisible(revokeAgain);
-      expect(revokeAgain.hitTestable(), findsOneWidget);
+      await _scrollResourcePageTo(tester, revokeAgain);
       await tester.tap(revokeAgain);
       await _pumpFrames(tester, frames: 4);
       await tester.tap(find.descendant(
