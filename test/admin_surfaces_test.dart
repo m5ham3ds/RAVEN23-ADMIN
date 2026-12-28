@@ -887,6 +887,12 @@ void main() {
       );
       expect(harness.adapter.releases.single['status'], 'published');
 
+      final releaseGetsBeforeBlock = harness.adapter.requests
+          .where((request) =>
+              request.method == 'GET' &&
+              request.path == 'admin/releases')
+          .length;
+      expect(harness.controller.can('releases.restore'), isTrue);
       final blockRelease = _resourcePageIcon(Icons.block);
       await _scrollResourcePageTo(tester, blockRelease);
       await tester.tap(blockRelease);
@@ -905,6 +911,14 @@ void main() {
         isTrue,
       );
       expect(harness.adapter.releases.single['status'], 'blocked');
+      expect(
+        harness.adapter.requests.where(
+          (request) =>
+              request.method == 'GET' && request.path == 'admin/releases',
+        ).length,
+        greaterThan(releaseGetsBeforeBlock),
+        reason: 'The release list must refresh after a status mutation.',
+      );
 
       // Clear current and queued success feedback before waiting for the
       // refreshed blocked-release card. Waiting first can observe a transient
