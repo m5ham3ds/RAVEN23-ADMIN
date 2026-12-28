@@ -2348,7 +2348,9 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         }());
       },
     ));
-    setState(() => _future = refreshFuture);
+    setState(() {
+      _future = refreshFuture;
+    });
     assert(() {
       if (widget.endpoint == 'admin/releases') {
         debugPrint(
