@@ -2546,14 +2546,32 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
   Widget _recordCard(BuildContext context, Map<dynamic, dynamic> item) {
     Widget? trailing;
     final controller = context.read<AdminAppController>();
-    if (widget.endpoint == 'admin/administrators' &&
-        controller.can('admins.revoke') &&
-        item['role']?.toString() != 'owner') {
-      trailing = IconButton(
-        tooltip: adminText(context, 'إلغاء الصلاحية', 'Revoke access'),
-        onPressed: () => _confirmRevokeAdministrator(context, item),
-        icon: const Icon(Icons.person_remove_alt_1_outlined),
-      );
+    if (widget.endpoint == 'admin/administrators') {
+      final membershipId = item['id']?.toString() ?? '';
+      final isDelegatedMembership = membershipId.isNotEmpty &&
+          item['role']?.toString() != 'owner' &&
+          membershipId != controller.session?.id;
+      final actions = <Widget>[
+        if (isDelegatedMembership &&
+            controller.can('admins.update_permissions'))
+          IconButton(
+            tooltip: adminText(context, 'تعديل الصلاحيات', 'Edit permissions'),
+            onPressed: () => _editAdministratorPermissions(context, item),
+            icon: const Icon(Icons.tune),
+          ),
+        if (isDelegatedMembership && controller.can('admins.revoke'))
+          IconButton(
+            tooltip: adminText(context, 'إلغاء الصلاحية', 'Revoke access'),
+            onPressed: () => _confirmRevokeAdministrator(context, item),
+            icon: const Icon(Icons.person_remove_alt_1_outlined),
+          ),
+      ];
+      if (actions.isNotEmpty) {
+        trailing = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: actions,
+        );
+      }
     } else if (widget.endpoint == 'admin/releases') {
       final canEditDraft = item['status']?.toString() == 'draft' &&
           controller.can('releases.publish');
@@ -2809,22 +2827,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                   controller: context.read<AdminAppController>(),
                   onChanged: _refresh,
                 ),
-              if (widget.endpoint == 'admin/administrators' &&
-                  context.read<AdminAppController>().can('admins.update_permissions') &&
-                  item['role']?.toString() != 'owner' &&
-                  item['id']?.toString() != context.read<AdminAppController>().session?.id)
-                FilledButton.icon(
-                  onPressed: () async {
-                    final sheetRoute = ModalRoute.of(sheetContext);
-                    Navigator.of(sheetContext).pop();
-                    await sheetRoute?.completed;
-                    if (!context.mounted) return;
-                    await _editAdministratorPermissions(context, item);
-                  },
-                  icon: const Icon(Icons.tune),
-                  label: Text(adminText(sheetContext, 'تعديل الصلاحيات', 'Edit permissions')),
-                  style: FilledButton.styleFrom(backgroundColor: _accent),
-                ),
+
             ],
           ),
         ),
@@ -3508,7 +3511,6 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                 ],
               )
             : null,
-        onTap: () => _showRecordDetails(context, item),
       ),
     );
   }
