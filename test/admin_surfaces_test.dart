@@ -360,6 +360,10 @@ Future<void> _mountAtPhoneWidth(
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, height);
+  debugPrint(
+    'ADMIN_SURFACE_MOUNT controller=${identityHashCode(harness.controller)} '
+    'width=$width height=$height',
+  );
   await tester.pumpWidget(RavenAdminApp(controller: harness.controller));
   await _pumpFrames(tester);
 }
@@ -580,6 +584,7 @@ void main() {
       });
       expect(harness.controller.can('notifications.publish'), isTrue);
       expect(harness.controller.can('notifications.delete'), isTrue);
+      debugPrint('ANNOUNCEMENT_TEST controller=${identityHashCode(harness.controller)}');
       await _mountAtPhoneWidth(tester, harness, height: 800);
       await _selectBottomDestination(tester, 'الإشعارات');
       final notificationResponse = harness.adapter.responses.lastWhere(
@@ -711,6 +716,7 @@ void main() {
         'release_notes': 'Original notes',
       });
       expect(harness.controller.can('releases.publish'), isTrue);
+      debugPrint('RELEASE_TEST controller=${identityHashCode(harness.controller)}');
       await _mountAtPhoneWidth(tester, harness, height: 800);
       await _selectBottomDestination(tester, 'الإصدارات');
       final releaseResponse = harness.adapter.responses.lastWhere(
@@ -877,6 +883,7 @@ void main() {
         'status': 'active',
         'permissions': ['dashboard.read'],
       });
+      debugPrint('ADMINISTRATOR_TEST controller=${identityHashCode(harness.controller)}');
       await _mountAtPhoneWidth(tester, harness, height: 800);
 
       await tester.tap(find.byTooltip('القائمة الجانبية'));
