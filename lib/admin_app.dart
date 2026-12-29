@@ -2826,6 +2826,10 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         ? adminText(context, 'محظور', 'Blocked')
         : adminText(context, 'نشط', 'Active');
     final devicePlatform = item['platform']?.toString() ?? '';
+    final stableIdentityAvailable = item['stable_identity_available'] == true;
+    final deviceIdentityStatus = stableIdentityAvailable
+        ? adminText(context, 'بصمة ثابتة', 'Stable identity')
+        : adminText(context, 'UUID التثبيت فقط', 'Install UUID only');
     final linkedAccounts = item['linked_accounts']?.toString() ?? '0';
     final lastSeen = item['last_seen_at']?.toString() ?? '';
     final title = widget.endpoint == 'admin/devices'
@@ -2848,7 +2852,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                     'id',
                   ]);
     final subtitle = widget.endpoint == 'admin/devices'
-        ? '$deviceStatus • $devicePlatform • ${adminText(context, 'الحسابات المرتبطة', 'linked accounts')}: $linkedAccounts • $lastSeen'
+        ? '$deviceStatus • $devicePlatform • $deviceIdentityStatus • ${adminText(context, 'الحسابات المرتبطة', 'linked accounts')}: $linkedAccounts • $lastSeen'
         : widget.endpoint == 'admin/users'
         ? '${item['status'] ?? ''}  •  ${item['provider'] ?? ''}  •  ${adminText(context, 'الأجهزة', 'devices')}: ${item['devices_count'] ?? 0}'
         : widget.endpoint == 'admin/notifications'
@@ -4076,6 +4080,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     final controller = context.read<AdminAppController>();
     final messenger = ScaffoldMessenger.of(context);
     final blocking = action == 'block';
+    final stableIdentityAvailable = item['stable_identity_available'] == true;
     String? reason;
 
     if (blocking) {
@@ -4094,8 +4099,12 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                 children: [
                   Text(adminText(
                     dialogContext,
-                    'سيُمنع هذا التثبيت من الدخول واستخدام واجهات RAVEN23، حتى عند تبديل الحساب.',
-                    'This installation will be denied sign-in and protected API access, even when switching accounts.',
+                    stableIdentityAvailable
+                        ? 'سيُمنع الجهاز عبر بصمته الثابتة، حتى عند تبديل الحساب أو إعادة تثبيت التطبيق، ما دامت هوية Android ثابتة.'
+                        : 'هذا الجهاز لا يرسل بصمة ثابتة. سيمنع الحظر معرّف التثبيت الحالي فقط، وقد لا يستمر بعد مسح البيانات أو إعادة تثبيت التطبيق. اطلب تحديث التطبيق أولًا.',
+                    stableIdentityAvailable
+                        ? 'This device will be blocked by its stable fingerprint across account switches and ordinary app reinstalls, while the Android identity remains unchanged.'
+                        : 'This device has no stable fingerprint. The block covers only its current installation UUID and may not survive app-data clearing or reinstall. Ask the user to update the app first.',
                   )),
                   const SizedBox(height: 14),
                   TextField(

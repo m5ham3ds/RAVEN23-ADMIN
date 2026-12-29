@@ -527,6 +527,7 @@ void main() {
         'platform': 'android',
         'linked_accounts': 2,
         'access_status': 'active',
+        'stable_identity_available': true,
         'last_seen_at': '2026-12-28T10:00:00Z',
       });
       await _mountAtPhoneWidth(tester, harness);
@@ -537,10 +538,15 @@ void main() {
       await tester.tap(find.text('الأجهزة'));
       await _pumpFrames(tester);
       expect(find.textContaining('HONOR X9c'), findsOneWidget);
+      expect(find.textContaining('بصمة ثابتة'), findsOneWidget);
       expect(find.byTooltip('حظر الجهاز'), findsOneWidget);
 
       await tester.tap(find.byTooltip('حظر الجهاز'));
       await _pumpFrames(tester);
+      expect(
+        find.textContaining('عبر بصمته الثابتة'),
+        findsOneWidget,
+      );
       final reason = _textFieldWithLabel('سبب الحظر');
       expect(reason, findsOneWidget);
       await tester.enterText(reason, 'Repeated abuse reports');
@@ -586,6 +592,54 @@ void main() {
         isTrue,
       );
       expect(find.byTooltip('حظر الجهاز'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Device block warns when only an installation UUID is available',
+    (tester) async {
+      final harness = await _SurfaceHarness.create();
+      addTearDown(harness.dispose);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      const deviceId = 'c65b6c18-5ea2-460a-9f2a-16540b7b83ef';
+      harness.adapter.devices.add({
+        'device_id': deviceId,
+        'device_name': 'Older Android install',
+        'platform': 'android',
+        'linked_accounts': 1,
+        'access_status': 'active',
+        'stable_identity_available': false,
+        'last_seen_at': '2026-12-28T10:00:00Z',
+      });
+      await _mountAtPhoneWidth(tester, harness);
+
+      await tester.tap(find.byTooltip('القائمة الجانبية'));
+      await _pumpFrames(tester);
+      await tester.tap(find.text('الأجهزة'));
+      await _pumpFrames(tester);
+
+      expect(find.textContaining('UUID التثبيت فقط'), findsOneWidget);
+      await tester.tap(find.byTooltip('حظر الجهاز'));
+      await _pumpFrames(tester);
+      expect(
+        find.textContaining('لا يرسل بصمة ثابتة'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('إعادة تثبيت التطبيق'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('إلغاء'));
+      await _pumpFrames(tester);
+      expect(
+        harness.adapter.requests.where(
+          (request) => request.method == 'POST' &&
+              request.path == 'admin/devices/$deviceId/block',
+        ),
+        isEmpty,
+      );
       expect(tester.takeException(), isNull);
     },
   );

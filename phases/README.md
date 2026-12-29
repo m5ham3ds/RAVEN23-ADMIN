@@ -342,3 +342,6 @@ After Phase24, the Backend mainline advanced to `a94eefb1ccaf70022717a7954d8fb1e
 ## Phase30 — Android TV release publishing support — 28 December 2026
 
 The release-creation form now supports both Android and Android TV. Android remains the default, while the selected platform is sent to the Laravel release API and is reset to Android after a successful draft. The API controller rejects unsupported platform values before sending a request. Unit and widget tests cover both platform payloads and the Android TV creation interaction. CI acceptance pending.
+
+
+- Phase 31 — ADMIN awareness of stable Android device identity: the device list and block confirmation now distinguish stable fingerprint coverage from legacy installation-UUID-only coverage; CI acceptance pending.
