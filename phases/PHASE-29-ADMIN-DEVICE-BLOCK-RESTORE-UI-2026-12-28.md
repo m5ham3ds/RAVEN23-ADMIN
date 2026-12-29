@@ -3,7 +3,7 @@
 **Date:** 28 December 2026  
 **Repository:** `m5ham3ds/RAVEN23-ADMIN` — `main`  
 **Backend contract:** `RAVEN23-BACKEND` Phase 21.  
-**Status:** Rebuilt from the last green ADMIN baseline; CI acceptance pending.
+**Status:** Source + CI accepted on ADMIN main `f82d2bf`; live backend/device acceptance pending.
 
 ## Implemented
 
@@ -34,3 +34,10 @@ The current Android CI passed format and Flutter analysis, then the device widge
 
 
 The next run showed the test was checking the block button before the `StatefulBuilder` had processed the `TextField.onChanged` callback. The entered text was already correct; the test now pumps one frame before asserting that the button is enabled and tapping it. No production UI or API logic changed in this timing-only repair.
+
+
+## CI acceptance — 29 December 2026
+
+The cumulative ADMIN main head `f82d2bf5d37ba29af7c442094d43dc1c1f3cb1c7` passed Android CI run [#52414180169](https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/52414180169). Formatting, Flutter analysis, unit/widget tests, ARM64 release APK build, package/ABI audit and signer verification all completed successfully. Uploaded artifact: `RAVEN23-ADMIN-arm64-v8a-apk` (artifact `18100740171`), 10,497,623 bytes.
+
+This accepts the automated source/build gates for Phases 28–31. It does not claim live backend deployment, release publication, or a real device block/restore. No production account or device was blocked or restored.
