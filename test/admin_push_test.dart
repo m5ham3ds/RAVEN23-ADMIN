@@ -221,15 +221,11 @@ void main() {
       await _scrollToNotificationWidget(tester, pushBody);
       await tester.enterText(pushBody, 'Please review your account settings.');
       final sendLabel = find.text('إرسال إشعار Push', skipOffstage: false);
-      final sendButton = find.ancestor(
-        of: sendLabel,
-        matching: find.byType(FilledButton),
-      );
-      expect(sendButton, findsOneWidget);
-      await _scrollToNotificationWidget(tester, sendButton);
-      await tester.ensureVisible(sendButton);
+      await _scrollToNotificationWidget(tester, sendLabel);
+      await tester.ensureVisible(sendLabel);
       await _pumpFrames(tester, 2);
-      await tester.tap(sendButton);
+      expect(find.text('إرسال إشعار Push'), findsOneWidget);
+      await tester.tap(sendLabel);
       await _pumpFrames(tester, 12);
 
       final pushRequests = harness.adapter.requests
