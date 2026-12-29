@@ -350,3 +350,8 @@ The release-creation form now supports both Android and Android TV. Android rema
 ## Phase32 — versioned app configuration publishing — 29 December 2026
 
 The ADMIN client now has a dedicated app-configuration editor for validated drafts, publication and immutable historical restore. The new `config.publish` permission is separately delegatable and does not imply maintenance `config.write`. The source includes API contract tests for permission separation and all four write operations. CI acceptance is pending. See [Phase32](PHASE-32-VERSIONED-APP-CONFIG-PUBLISHER-2026-12-29.md).
+
+
+## Phase33 — ADMIN FCM push campaigns — 30 December 2026
+
+The ADMIN Notifications page now distinguishes in-app announcements from device Push. A dedicated `notifications.push` permission controls a new FCM composer for all registered devices or one existing account selected by email. The composer reports queue counts, explicitly distinguishes queueing from confirmed delivery, and shows backend readiness/configuration state. API and widget tests cover permission denial and the targeted campaign request. FCM is not enabled in production; Firebase credentials must remain in the backend secret environment. See [Phase33](PHASE-33-ADMIN-FCM-PUSH-CAMPAIGNS-2026-12-30.md).

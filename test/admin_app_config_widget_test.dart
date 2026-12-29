@@ -203,9 +203,6 @@ Future<void> _openAppConfiguration(WidgetTester tester) async {
   await _pumpFrames(tester, frames: 10);
 }
 
-Finder _resourceScroll() =>
-    find.byKey(const ValueKey('admin-resource-page-scroll'));
-
 Map<String, dynamic> _requestBody(RequestOptions request) {
   final raw = request.data;
   if (raw is Map) return Map<String, dynamic>.from(raw);

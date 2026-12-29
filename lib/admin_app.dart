@@ -746,6 +746,44 @@ class AdminAppController extends ChangeNotifier {
     await client.deleteAdmin('admin/notifications/announcements/$id');
   }
 
+  Future<Map<String, dynamic>> sendPushNotification({
+    required String title,
+    required String body,
+    required String audience,
+    String? targetEmail,
+  }) async {
+    if (!can('notifications.push')) {
+      throw const AdminApiException('Push notification permission is required.');
+    }
+    if (title.trim().length < 2 ||
+        title.trim().length > 100 ||
+        body.trim().length < 2 ||
+        body.trim().length > 1000 ||
+        !const {'all', 'user'}.contains(audience) ||
+        (audience == 'user' &&
+            (targetEmail == null || targetEmail.trim().isEmpty))) {
+      throw const AdminApiException('Invalid Push notification details or audience.');
+    }
+    final client = apiClient;
+    if (client == null) {
+      throw const AdminApiException('The administrator API is not configured.');
+    }
+    final response = await client.postAdmin(
+      'admin/notifications/push',
+      data: {
+        'title': title.trim(),
+        'body': body.trim(),
+        'audience': audience,
+        if (audience == 'user') 'target_email': targetEmail!.trim(),
+      },
+    );
+    final data = response is Map ? response['data'] : null;
+    if (data is! Map) {
+      throw const AdminApiException('The backend did not return a Push campaign result.');
+    }
+    return Map<String, dynamic>.from(data);
+  }
+
   Future<Map<String, dynamic>> updateRuntimeSettings({
     required bool maintenanceMode,
     required String message,
@@ -869,7 +907,7 @@ class AdminAppController extends ChangeNotifier {
       'dashboard.read', 'users.read', 'users.suspend', 'users.restore',
       'users.sessions.revoke', 'users.delete', 'users.subscription.manage', 'users.warn',
       'devices.read', 'devices.block', 'devices.restore',
-      'notifications.read', 'notifications.publish', 'notifications.delete',
+      'notifications.read', 'notifications.publish', 'notifications.push', 'notifications.delete',
       'releases.read', 'releases.publish', 'releases.block', 'releases.restore',
       'config.read', 'config.write', 'config.publish', 'system.maintenance', 'admins.read',
       'admins.invite', 'admins.update_permissions', 'admins.revoke', 'audit.read',
@@ -2369,6 +2407,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     'devices.restore',
     'notifications.read',
     'notifications.publish',
+    'notifications.push',
     'notifications.delete',
     'releases.read',
     'releases.publish',
@@ -3644,6 +3683,14 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     final pagination = root != null && root['pagination'] is Map
         ? Map<dynamic, dynamic>.from(root['pagination'] as Map)
         : null;
+    final notificationSummary = root != null && root['summary'] is Map
+        ? root['summary'] as Map
+        : const <dynamic, dynamic>{};
+    final pushReady = root?['push_delivery_ready'] == true;
+    final fcmSubscriptionCount = int.tryParse(
+          notificationSummary['fcm_subscriptions']?.toString() ?? '',
+        ) ??
+        0;
 
     final metrics = root != null
         ? (root['metrics'] is Map
@@ -3700,6 +3747,17 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       return _overviewDashboard(metrics, metricCards);
     }
 
+    final pushComposer =
+        widget.endpoint == 'admin/notifications' &&
+                context.read<AdminAppController>().can('notifications.push')
+            ? _PushNotificationComposer(
+                controller: context.read<AdminAppController>(),
+                pushReady: pushReady,
+                fcmSubscriptions: fcmSubscriptionCount,
+                onQueued: _refresh,
+              )
+            : null;
+
     if (widget.endpoint == 'admin/app-config' && root != null) {
       return _AppConfigEditor(
         data: Map<String, dynamic>.from(root),
@@ -3735,6 +3793,10 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (pushComposer != null) ...[
+            pushComposer,
+            const SizedBox(height: 18),
+          ],
           ...metricCards,
           if (announcementsView != null) ...[
             const SizedBox(height: 18),
@@ -4513,6 +4575,227 @@ class _AnnouncementComposerState extends State<_AnnouncementComposer> {
           ),
         ),
       );
+}
+
+class _PushNotificationComposer extends StatefulWidget {
+  const _PushNotificationComposer({
+    required this.controller,
+    required this.pushReady,
+    required this.fcmSubscriptions,
+    required this.onQueued,
+  });
+
+  final AdminAppController controller;
+  final bool pushReady;
+  final int fcmSubscriptions;
+  final Future<void> Function() onQueued;
+
+  @override
+  State<_PushNotificationComposer> createState() =>
+      _PushNotificationComposerState();
+}
+
+class _PushNotificationComposerState extends State<_PushNotificationComposer> {
+  final _title = TextEditingController();
+  final _body = TextEditingController();
+  final _targetEmail = TextEditingController();
+  String _audience = 'all';
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _body.dispose();
+    _targetEmail.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_title.text.trim().length < 2 ||
+        _title.text.trim().length > 100 ||
+        _body.text.trim().length < 2 ||
+        _body.text.trim().length > 1000 ||
+        (_audience == 'user' &&
+            !_targetEmail.text.trim().contains('@'))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(adminText(
+            context,
+            'أكمل العنوان والمحتوى وبريد الحساب المستهدف بصورة صحيحة.',
+            'Enter a valid title, message and target account email.',
+          )),
+        ),
+      );
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      final result = await widget.controller.sendPushNotification(
+        title: _title.text,
+        body: _body.text,
+        audience: _audience,
+        targetEmail: _audience == 'user' ? _targetEmail.text : null,
+      );
+      _title.clear();
+      _body.clear();
+      _targetEmail.clear();
+      await widget.onQueued();
+      if (!mounted || !messenger.mounted) return;
+      final accounts = result['queued_accounts']?.toString() ?? '0';
+      final devices = result['queued_devices']?.toString() ?? '0';
+      final count = int.tryParse(devices) ?? 0;
+      final message = count == 0
+          ? adminText(
+              context,
+              'لم توجد أجهزة FCM نشطة لهذا الجمهور؛ لم يتم إنشاء عمليات تسليم.',
+              'No active FCM subscriptions were found; no deliveries were queued.',
+            )
+          : adminText(
+              context,
+              'أُدرج الإشعار في طابور التسليم: $devices جهاز عبر $accounts حساب. هذا ليس إثبات وصول.',
+              'Push queued for $devices devices across $accounts accounts. Queued is not proof of delivery.',
+            );
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    } catch (error) {
+      if (mounted && messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              adminText(context, 'إشعار فوري عبر FCM', 'Live Push notification via FCM'),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              adminText(
+                context,
+                'هذا مسار مستقل عن إعلان صندوق RAVEN23 الداخلي. تُرسل الرسالة إلى اشتراكات FCM النشطة عبر طابور آمن؛ والإدراج في الطابور لا يثبت وصول الإشعار إلى الهاتف.',
+                'This is separate from the RAVEN23 in-app inbox. Messages are queued to active FCM subscriptions through the protected outbox; queueing does not prove phone receipt.',
+              ),
+              style: const TextStyle(color: _muted, height: 1.4),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              adminText(
+                context,
+                'اشتراكات FCM المسجلة: ${widget.fcmSubscriptions}',
+                'Registered FCM subscriptions: ${widget.fcmSubscriptions}',
+              ),
+              style: const TextStyle(color: _muted, fontWeight: FontWeight.w700),
+            ),
+            if (!widget.pushReady) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: _raised,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: _outline),
+                ),
+                child: Text(
+                  adminText(
+                    context,
+                    'الإرسال متوقف على الخادم. يلزم ضبط RAVEN23_PUSH_ENABLED وRAVEN23_PUSH_PROVIDER=fcm وبيانات Firebase Service Account السرية قبل تفعيل هذه الوظيفة.',
+                    'FCM is not ready on the server. Configure RAVEN23_PUSH_ENABLED, RAVEN23_PUSH_PROVIDER=fcm and the secret Firebase service-account environment value before sending.',
+                  ),
+                  style: const TextStyle(color: _muted, height: 1.4),
+                ),
+              ),
+            ] else ...[
+              const SizedBox(height: 14),
+              DropdownButtonFormField<String>(
+                initialValue: _audience,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: adminText(context, 'الجمهور المستهدف', 'Target audience'),
+                ),
+                items: [
+                  DropdownMenuItem(
+                    value: 'all',
+                    child: Text(adminText(context, 'كل الأجهزة المسجلة', 'All registered devices')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'user',
+                    child: Text(adminText(context, 'حساب محدد بالبريد', 'One account by email')),
+                  ),
+                ],
+                onChanged: _busy
+                    ? null
+                    : (value) => setState(() => _audience = value ?? 'all'),
+              ),
+              if (_audience == 'user') ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _targetEmail,
+                  enabled: !_busy,
+                  keyboardType: TextInputType.emailAddress,
+                  textDirection: TextDirection.ltr,
+                  decoration: InputDecoration(
+                    labelText: adminText(context, 'بريد حساب RAVEN23 المستهدف', 'Target RAVEN23 account email'),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: _title,
+                enabled: !_busy,
+                maxLength: 100,
+                decoration: InputDecoration(
+                  labelText: adminText(context, 'عنوان إشعار Push', 'Push notification title'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _body,
+                enabled: !_busy,
+                minLines: 2,
+                maxLines: 5,
+                maxLength: 1000,
+                decoration: InputDecoration(
+                  labelText: adminText(context, 'نص إشعار Push', 'Push notification message'),
+                ),
+              ),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: _busy ? null : _send,
+                icon: _busy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.send_outlined),
+                label: Text(adminText(context, 'إرسال إشعار Push', 'Send Push notification')),
+                style: FilledButton.styleFrom(
+                  backgroundColor: _accent,
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _RuntimeSettingsEditor extends StatefulWidget {
