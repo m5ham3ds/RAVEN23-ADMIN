@@ -5184,7 +5184,7 @@ class _AppConfigEditorState extends State<_AppConfigEditor> {
     }
     final active = widget.data['active'];
     if (active is Map && active['payload'] is Map) {
-      final item = Map<String, dynamic>.from(active as Map);
+      final item = Map<String, dynamic>.from(active);
       return (
         null,
         Map<String, dynamic>.from(item['payload'] as Map),
