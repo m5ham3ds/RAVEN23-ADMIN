@@ -128,8 +128,26 @@ Future<void> _pumpFrames(WidgetTester tester, [int count = 10]) async {
   }
 }
 
+Future<void> _scrollToNotificationWidget(
+  WidgetTester tester,
+  Finder target,
+) async {
+  final pageScrollable = find.descendant(
+    of: find.byKey(const ValueKey('admin-resource-page-scroll')),
+    matching: find.byType(Scrollable),
+  ).first;
+  await tester.scrollUntilVisible(
+    target,
+    260,
+    scrollable: pageScrollable,
+    maxScrolls: 12,
+  );
+  await tester.pump();
+}
+
 Finder _field(String label) => find.byWidgetPredicate(
       (widget) => widget is TextField && widget.decoration?.labelText == label,
+      skipOffstage: false,
       description: 'TextField labeled "$label"',
     );
 
@@ -178,39 +196,11 @@ void main() {
       await tester.tap(notifications);
       await _pumpFrames(tester, 16);
 
-      final appLocale = tester.widget<MaterialApp>(find.byType(MaterialApp)).locale;
-      final pushRelatedTexts = tester
-          .widgetList<Text>(find.byType(Text, skipOffstage: false))
-          .map((widget) => widget.data ?? widget.textSpan?.toPlainText() ?? '')
-          .where((value) =>
-              value.toLowerCase().contains('push') ||
-              value.contains('FCM') ||
-              value.contains('فوري') ||
-              value.contains('اشتراكات'))
-          .toList();
-      debugPrint('PUSH_TEST_LOCALE=$appLocale');
-      debugPrint('PUSH_TEST_TEXTS=$pushRelatedTexts');
       final pushTitleFinder =
           find.text('إشعار فوري عبر FCM', skipOffstage: false);
-      final offstageAncestors = find.ancestor(
-        of: pushTitleFinder,
-        matching: find.byType(Offstage, skipOffstage: false),
-      );
-      final scrollableAncestors = find.ancestor(
-        of: pushTitleFinder,
-        matching: find.byType(Scrollable, skipOffstage: false),
-      );
-      debugPrint(
-        'PUSH_TEST_TITLE_COUNT=${tester.widgetList<Text>(pushTitleFinder).length}',
-      );
-      debugPrint(
-        'PUSH_TEST_OFFSTAGE=${tester.widgetList<Offstage>(offstageAncestors).map((widget) => widget.offstage).toList()}',
-      );
-      debugPrint(
-        'PUSH_TEST_SCROLLABLE_ANCESTORS=${tester.widgetList<Scrollable>(scrollableAncestors).length}',
-      );
-      debugPrint('PUSH_TEST_TITLE_RECT=${tester.getRect(pushTitleFinder)}');
-      expect(pushTitleFinder, findsOneWidget);
+      await _scrollToNotificationWidget(tester, pushTitleFinder);
+      await _pumpFrames(tester, 2);
+      expect(find.text('إشعار فوري عبر FCM'), findsOneWidget);
       expect(find.textContaining('اشتراكات FCM المسجلة: 3'), findsOneWidget);
 
       final audience = find.byWidgetPredicate(
@@ -218,24 +208,24 @@ void main() {
             widget is DropdownButtonFormField<String> &&
             widget.decoration.labelText == 'الجمهور المستهدف',
       );
+      await _scrollToNotificationWidget(tester, audience);
       expect(audience, findsOneWidget);
       await tester.tap(audience);
       await _pumpFrames(tester, 2);
       await tester.tap(find.text('حساب محدد بالبريد').last);
       await _pumpFrames(tester, 3);
 
-      await tester.enterText(
-        _field('بريد حساب RAVEN23 المستهدف'),
-        'target@example.test',
-      );
-      await tester.enterText(
-        _field('عنوان إشعار Push'),
-        'Important account notice',
-      );
-      await tester.enterText(
-        _field('نص إشعار Push'),
-        'Please review your account settings.',
-      );
+      final targetEmail = _field('بريد حساب RAVEN23 المستهدف');
+      await _scrollToNotificationWidget(tester, targetEmail);
+      await tester.enterText(targetEmail, 'target@example.test');
+      final pushTitle = _field('عنوان إشعار Push');
+      await _scrollToNotificationWidget(tester, pushTitle);
+      await tester.enterText(pushTitle, 'Important account notice');
+      final pushBody = _field('نص إشعار Push');
+      await _scrollToNotificationWidget(tester, pushBody);
+      await tester.enterText(pushBody, 'Please review your account settings.');
+      final sendButton = find.text('إرسال إشعار Push', skipOffstage: false);
+      await _scrollToNotificationWidget(tester, sendButton);
       await tester.tap(find.text('إرسال إشعار Push'));
       await _pumpFrames(tester, 12);
 
