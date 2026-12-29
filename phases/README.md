@@ -345,3 +345,8 @@ The release-creation form now supports both Android and Android TV. Android rema
 
 
 - Phase 31 — ADMIN awareness of stable Android device identity: the device list and block confirmation now distinguish stable fingerprint coverage from legacy installation-UUID-only coverage; CI acceptance pending.
+
+
+## Phase32 — versioned app configuration publishing — 29 December 2026
+
+The ADMIN client now has a dedicated app-configuration editor for validated drafts, publication and immutable historical restore. The new `config.publish` permission is separately delegatable and does not imply maintenance `config.write`. The source includes API contract tests for permission separation and all four write operations. CI acceptance is pending. See [Phase32](PHASE-32-VERSIONED-APP-CONFIG-PUBLISHER-2026-12-29.md).

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -770,6 +771,82 @@ class AdminAppController extends ChangeNotifier {
         : <String, dynamic>{};
   }
 
+  Future<Map<String, dynamic>> createAppConfigDraft(
+    Map<String, dynamic> payload,
+  ) async {
+    if (!can('config.publish')) {
+      throw const AdminApiException('App configuration publication permission is required.');
+    }
+    final client = apiClient;
+    if (client == null) {
+      throw const AdminApiException('The administrator API is not configured.');
+    }
+    final response = await client.postAdmin(
+      'admin/app-config/drafts',
+      data: {'schema_version': 1, 'payload': payload},
+    );
+    final data = response is Map ? response['data'] : null;
+    final revision = data is Map ? data['revision'] : null;
+    if (revision is! Map) {
+      throw const AdminApiException('The backend did not return the created configuration draft.');
+    }
+    return Map<String, dynamic>.from(revision);
+  }
+
+  Future<Map<String, dynamic>> updateAppConfigDraft({
+    required int revisionId,
+    required Map<String, dynamic> payload,
+  }) async {
+    if (!can('config.publish')) {
+      throw const AdminApiException('App configuration publication permission is required.');
+    }
+    if (revisionId < 1) {
+      throw const AdminApiException('A valid draft revision is required.');
+    }
+    final client = apiClient;
+    if (client == null) {
+      throw const AdminApiException('The administrator API is not configured.');
+    }
+    final response = await client.putAdmin(
+      'admin/app-config/drafts/$revisionId',
+      data: {'payload': payload},
+    );
+    final data = response is Map ? response['data'] : null;
+    final revision = data is Map ? data['revision'] : null;
+    if (revision is! Map) {
+      throw const AdminApiException('The backend did not return the updated configuration draft.');
+    }
+    return Map<String, dynamic>.from(revision);
+  }
+
+  Future<void> publishAppConfigDraft(int revisionId) async {
+    if (!can('config.publish')) {
+      throw const AdminApiException('App configuration publication permission is required.');
+    }
+    if (revisionId < 1) {
+      throw const AdminApiException('A valid draft revision is required.');
+    }
+    final client = apiClient;
+    if (client == null) {
+      throw const AdminApiException('The administrator API is not configured.');
+    }
+    await client.postAdmin('admin/app-config/drafts/$revisionId/publish');
+  }
+
+  Future<void> restoreAppConfigRevision(int revisionId) async {
+    if (!can('config.publish')) {
+      throw const AdminApiException('App configuration publication permission is required.');
+    }
+    if (revisionId < 1) {
+      throw const AdminApiException('A valid published revision is required.');
+    }
+    final client = apiClient;
+    if (client == null) {
+      throw const AdminApiException('The administrator API is not configured.');
+    }
+    await client.postAdmin('admin/app-config/$revisionId/restore');
+  }
+
   Future<void> revokeAdministrator(String membershipId) async {
     if (!can('admins.revoke')) {
       throw const AdminApiException('Administrator revoke permission is required.');
@@ -794,7 +871,7 @@ class AdminAppController extends ChangeNotifier {
       'devices.read', 'devices.block', 'devices.restore',
       'notifications.read', 'notifications.publish', 'notifications.delete',
       'releases.read', 'releases.publish', 'releases.block', 'releases.restore',
-      'config.read', 'config.write', 'system.maintenance', 'admins.read',
+      'config.read', 'config.write', 'config.publish', 'system.maintenance', 'admins.read',
       'admins.invite', 'admins.update_permissions', 'admins.revoke', 'audit.read',
     };
     final selected = permissions.toSet();
@@ -1579,6 +1656,13 @@ class _AdminShellState extends State<_AdminShell> {
       icon: Icons.tune,
     ),
     _AdminDestination(
+      titleAr: 'إعدادات التطبيق',
+      titleEn: 'App configuration',
+      endpoint: 'admin/app-config',
+      permission: 'config.read',
+      icon: Icons.settings_applications_outlined,
+    ),
+    _AdminDestination(
       titleAr: 'المشرفون',
       titleEn: 'Administrators',
       endpoint: 'admin/administrators',
@@ -2292,6 +2376,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     'releases.restore',
     'config.read',
     'config.write',
+    'config.publish',
     'system.maintenance',
     'admins.read',
     'admins.invite',
@@ -3613,6 +3698,14 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
 
     if (widget.isOverview && metrics != null) {
       return _overviewDashboard(metrics, metricCards);
+    }
+
+    if (widget.endpoint == 'admin/app-config' && root != null) {
+      return _AppConfigEditor(
+        data: Map<String, dynamic>.from(root),
+        controller: context.read<AdminAppController>(),
+        onSaved: _refresh,
+      );
     }
 
     final runtimeEditor = runtimeSettings == null
@@ -5006,4 +5099,419 @@ class _EmptyState extends StatelessWidget {
           ),
         ),
       );
+}
+
+
+class _AppConfigEditor extends StatefulWidget {
+  const _AppConfigEditor({
+    required this.data,
+    required this.controller,
+    required this.onSaved,
+  });
+
+  final Map<String, dynamic> data;
+  final AdminAppController controller;
+  final Future<void> Function() onSaved;
+
+  @override
+  State<_AppConfigEditor> createState() => _AppConfigEditorState();
+}
+
+class _AppConfigEditorState extends State<_AppConfigEditor> {
+  late final TextEditingController _json;
+  int? _draftId;
+  bool _dirty = false;
+  bool _busy = false;
+  bool _syncOnNextData = false;
+
+  bool get _canPublish => widget.controller.can('config.publish');
+
+  Map<String, dynamic> _defaults() => {
+        'features': {
+          'enable_stream': true,
+          'enable_download': true,
+          'enable_live_tv': true,
+          'enable_ott': true,
+        },
+        'branding': {
+          'app_logo_url': '',
+          'cinemax_logo': 'default',
+        },
+        'network': {
+          'flixquest_api_instances': <String>[],
+          'flixquest_api_url_v2': '',
+          'tmdb_proxy': '',
+        },
+        'ads': {
+          'banner_ad_network': 'adsterra',
+          'hosted_banner_mode': 'stack',
+          'unity_game_id_android': '5445375',
+          'unity_banner_placement_id': 'Banner_Android',
+          'unity_test_mode': false,
+        },
+        'banners': <dynamic>[],
+        'occasional_theme': {
+          'schema_version': 2,
+          'enabled': false,
+          'allow_user_selection': false,
+          'effects_enabled': true,
+          'allow_user_effects_toggle': false,
+          'default_theme_id': '',
+          'active_theme_id': '',
+          'themes': <dynamic>[],
+        },
+      };
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = _initialDraftOrActive();
+    _draftId = initial.$1;
+    _json = TextEditingController(text: const JsonEncoder.withIndent('  ').convert(initial.$2));
+  }
+
+  (int?, Map<String, dynamic>) _initialDraftOrActive() {
+    final drafts = widget.data['drafts'];
+    if (_canPublish && drafts is List && drafts.isNotEmpty && drafts.first is Map) {
+      final draft = Map<String, dynamic>.from(drafts.first as Map);
+      final payload = draft['payload'];
+      if (payload is Map) {
+        return (
+          int.tryParse(draft['id']?.toString() ?? ''),
+          Map<String, dynamic>.from(payload),
+        );
+      }
+    }
+    final active = widget.data['active'];
+    if (active is Map && active['payload'] is Map) {
+      final item = Map<String, dynamic>.from(active as Map);
+      return (
+        null,
+        Map<String, dynamic>.from(item['payload'] as Map),
+      );
+    }
+    return (null, _defaults());
+  }
+
+  @override
+  void didUpdateWidget(covariant _AppConfigEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (((!_dirty && !_busy) || _syncOnNextData) && oldWidget.data != widget.data) {
+      final initial = _initialDraftOrActive();
+      _draftId = initial.$1;
+      _json.text = const JsonEncoder.withIndent('  ').convert(initial.$2);
+      _dirty = false;
+      _syncOnNextData = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _json.dispose();
+    super.dispose();
+  }
+
+  Map<String, dynamic> _parsePayload() {
+    final decoded = jsonDecode(_json.text);
+    if (decoded is! Map) {
+      throw const FormatException('The root JSON value must be an object.');
+    }
+    return Map<String, dynamic>.from(decoded);
+  }
+
+  Future<void> _saveDraft() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      final payload = _parsePayload();
+      final revision = _draftId == null
+          ? await widget.controller.createAppConfigDraft(payload)
+          : await widget.controller.updateAppConfigDraft(
+              revisionId: _draftId!,
+              payload: payload,
+            );
+      _draftId = int.tryParse(revision['id']?.toString() ?? '') ?? _draftId;
+      _dirty = false;
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(adminText(
+            context,
+            'تم حفظ مسودة إعدادات التطبيق.',
+            'App configuration draft saved.',
+          )),
+        ),
+      );
+      await widget.onSaved();
+    } catch (error) {
+      if (mounted && messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _publishDraft() async {
+    final id = _draftId;
+    if (id == null || !_canPublish) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(adminText(dialogContext, 'نشر إعدادات التطبيق؟', 'Publish app configuration?')),
+        content: Text(adminText(
+          dialogContext,
+          'سيتم تفعيل هذه النسخة فورًا على العملاء الذين يجلبون إعدادات Laravel. ستبقى النسخ السابقة محفوظة للاسترجاع.',
+          'This revision becomes active for clients fetching Laravel configuration. Previous published revisions remain available for restore.',
+        )),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(adminText(dialogContext, 'إلغاء', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: _accent),
+            child: Text(adminText(dialogContext, 'نشر', 'Publish')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      await widget.controller.publishAppConfigDraft(id);
+      _dirty = false;
+      _draftId = null;
+      _syncOnNextData = true;
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text(adminText(context, 'تم نشر إعدادات التطبيق.', 'App configuration published.'))),
+      );
+      await widget.onSaved();
+    } catch (error) {
+      if (mounted && messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _restoreRevision(int id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(adminText(dialogContext, 'استرجاع نسخة منشورة؟', 'Restore published revision?')),
+        content: Text(adminText(
+          dialogContext,
+          'سيتم إنشاء نسخة منشورة جديدة من محتوى النسخة المحددة. لن يتم حذف أي سجل تاريخي.',
+          'A new published revision will be created from this snapshot. No historical revision will be deleted.',
+        )),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(adminText(dialogContext, 'إلغاء', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: _accent),
+            child: Text(adminText(dialogContext, 'استرجاع', 'Restore')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      await widget.controller.restoreAppConfigRevision(id);
+      _dirty = false;
+      _draftId = null;
+      _syncOnNextData = true;
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text(adminText(context, 'تم إنشاء نسخة استرجاع ونشرها.', 'A new restore revision was published.'))),
+      );
+      await widget.onSaved();
+    } catch (error) {
+      if (mounted && messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _loadDraft(Map<dynamic, dynamic> item) {
+    final payload = item['payload'];
+    if (payload is! Map) return;
+    setState(() {
+      _draftId = int.tryParse(item['id']?.toString() ?? '');
+      _json.text = const JsonEncoder.withIndent('  ').convert(payload);
+      _dirty = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = widget.data['active'];
+    final drafts = widget.data['drafts'] is List
+        ? (widget.data['drafts'] as List).whereType<Map>().toList()
+        : <Map>[];
+    final history = widget.data['history'] is List
+        ? (widget.data['history'] as List).whereType<Map>().toList()
+        : <Map>[];
+    final activeId = active is Map ? active['id']?.toString() : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  adminText(context, 'إعدادات التطبيق المنشورة', 'Published app configuration'),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  activeId == null
+                      ? adminText(context, 'لا توجد نسخة منشورة بعد؛ سيستخدم التطبيق القيم الافتراضية الآمنة.', 'No revision is published yet; clients use safe defaults.')
+                      : adminText(context, 'النسخة النشطة رقم $activeId', 'Active revision #$activeId'),
+                  style: const TextStyle(color: _muted),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  adminText(
+                    context,
+                    'يُسمح فقط بالحقول العامة المحددة. لا تضع مفاتيح API أو أسرارًا أو عنوان الخادم هنا؛ سيرفض الخادم الحقول غير المعتمدة.',
+                    'Only allowlisted public fields are accepted. Do not enter API keys, secrets or the backend URL; the server rejects unsupported fields.',
+                  ),
+                  style: const TextStyle(color: _muted, height: 1.4),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  _draftId == null
+                      ? adminText(context, 'إنشاء مسودة إعدادات', 'Create configuration draft')
+                      : adminText(context, 'تعديل المسودة رقم $_draftId', 'Edit draft #$_draftId'),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _json,
+                  readOnly: !_canPublish || _busy,
+                  minLines: 14,
+                  maxLines: 28,
+                  maxLength: 30000,
+                  keyboardType: TextInputType.multiline,
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.left,
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                  decoration: InputDecoration(
+                    hintText: '{\n  "features": { ... }\n}',
+                    helperText: adminText(context, 'JSON منظم — تُراجع صحة كل قسم عند الحفظ.', 'Structured JSON — each section is validated when saved.'),
+                    border: const OutlineInputBorder(),
+                  ),
+                  onChanged: (_) => setState(() => _dirty = true),
+                ),
+                if (!_canPublish)
+                  Text(
+                    adminText(context, 'تحتاج إلى صلاحية config.publish لإنشاء المسودات أو نشرها.', 'The config.publish permission is required to create or publish drafts.'),
+                    style: const TextStyle(color: _muted),
+                  ),
+                const SizedBox(height: 12),
+                if (_canPublish)
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : _saveDraft,
+                        icon: const Icon(Icons.save_outlined),
+                        label: Text(adminText(context, 'حفظ المسودة', 'Save draft')),
+                      ),
+                      FilledButton.icon(
+                        onPressed: _busy || _draftId == null || _dirty ? null : _publishDraft,
+                        icon: _busy
+                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.publish_outlined),
+                        label: Text(adminText(context, 'نشر النسخة', 'Publish revision')),
+                        style: FilledButton.styleFrom(backgroundColor: _accent),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (_canPublish && drafts.isNotEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(adminText(context, 'المسودات المحفوظة', 'Saved drafts'),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                  for (final item in drafts)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(adminText(context, 'مسودة رقم ${item['id']}', 'Draft #${item['id']}')),
+                      subtitle: Text(item['created_at']?.toString() ?? ''),
+                      trailing: TextButton(
+                        onPressed: _busy ? null : () => _loadDraft(item),
+                        child: Text(adminText(context, 'تحميل', 'Load')),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        if (history.isNotEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(adminText(context, 'سجل النسخ المنشورة', 'Published revision history'),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                  for (final item in history)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.history, color: _muted),
+                      title: Text(adminText(context, 'نسخة رقم ${item['id']}', 'Revision #${item['id']}')),
+                      subtitle: Text(item['published_at']?.toString() ?? ''),
+                      trailing: _canPublish
+                          ? TextButton(
+                              onPressed: _busy
+                                  ? null
+                                  : () => _restoreRevision(
+                                        int.tryParse(item['id']?.toString() ?? '') ?? 0,
+                                      ),
+                              child: Text(adminText(context, 'استرجاع', 'Restore')),
+                            )
+                          : null,
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }
