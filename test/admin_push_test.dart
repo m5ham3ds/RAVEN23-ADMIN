@@ -201,12 +201,16 @@ void main() {
       await _scrollToNotificationWidget(tester, pushTitleFinder);
       await _pumpFrames(tester, 2);
       expect(find.text('إشعار فوري عبر FCM'), findsOneWidget);
-      expect(find.textContaining('اشتراكات FCM المسجلة: 3'), findsOneWidget);
+      final subscriptionCount =
+          find.textContaining('اشتراكات FCM المسجلة: 3', skipOffstage: false);
+      await _scrollToNotificationWidget(tester, subscriptionCount);
+      expect(subscriptionCount, findsOneWidget);
 
       final audience = find.byWidgetPredicate(
         (widget) =>
             widget is DropdownButtonFormField<String> &&
             widget.decoration.labelText == 'الجمهور المستهدف',
+        skipOffstage: false,
       );
       await _scrollToNotificationWidget(tester, audience);
       expect(audience, findsOneWidget);
@@ -226,7 +230,7 @@ void main() {
       await tester.enterText(pushBody, 'Please review your account settings.');
       final sendButton = find.text('إرسال إشعار Push', skipOffstage: false);
       await _scrollToNotificationWidget(tester, sendButton);
-      await tester.tap(find.text('إرسال إشعار Push'));
+      await tester.tap(sendButton);
       await _pumpFrames(tester, 12);
 
       final request = harness.adapter.requests.singleWhere(
