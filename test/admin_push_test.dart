@@ -161,6 +161,7 @@ void main() {
     'ADMIN can queue a targeted FCM notification from the Notifications page',
     (tester) async {
       final harness = await _PushHarness.create();
+      expect(harness.controller.can('notifications.push'), isTrue);
       addTearDown(harness.dispose);
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
