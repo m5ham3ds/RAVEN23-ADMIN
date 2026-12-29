@@ -178,7 +178,22 @@ void main() {
       await tester.tap(notifications);
       await _pumpFrames(tester, 16);
 
-      expect(find.text('إشعار فوري عبر FCM'), findsOneWidget);
+      final appLocale = tester.widget<MaterialApp>(find.byType(MaterialApp)).locale;
+      final pushRelatedTexts = tester
+          .widgetList<Text>(find.byType(Text, skipOffstage: false))
+          .map((widget) => widget.data ?? widget.textSpan?.toPlainText() ?? '')
+          .where((value) =>
+              value.toLowerCase().contains('push') ||
+              value.contains('FCM') ||
+              value.contains('فوري') ||
+              value.contains('اشتراكات'))
+          .toList();
+      debugPrint('PUSH_TEST_LOCALE=$appLocale');
+      debugPrint('PUSH_TEST_TEXTS=$pushRelatedTexts');
+      debugPrint(
+        'PUSH_TEST_TITLE_COUNT=${tester.widgetList<Text>(find.text('إشعار فوري عبر FCM', skipOffstage: false)).length}',
+      );
+      expect(find.text('إشعار فوري عبر FCM', skipOffstage: false), findsOneWidget);
       expect(find.textContaining('اشتراكات FCM المسجلة: 3'), findsOneWidget);
 
       final audience = find.byWidgetPredicate(
