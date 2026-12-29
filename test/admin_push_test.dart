@@ -132,16 +132,8 @@ Future<void> _scrollToNotificationWidget(
   WidgetTester tester,
   Finder target,
 ) async {
-  final pageScrollable = find.descendant(
-    of: find.byKey(const ValueKey('admin-resource-page-scroll')),
-    matching: find.byType(Scrollable),
-  ).first;
-  await tester.scrollUntilVisible(
-    target,
-    260,
-    scrollable: pageScrollable,
-    maxScrolls: 12,
-  );
+  expect(target, findsOneWidget);
+  await tester.ensureVisible(target);
   await tester.pump();
 }
 
@@ -232,7 +224,8 @@ void main() {
       final sendButton = find.ancestor(
         of: sendLabel,
         matching: find.byType(FilledButton),
-      ).first;
+      );
+      expect(sendButton, findsOneWidget);
       await _scrollToNotificationWidget(tester, sendButton);
       await tester.ensureVisible(sendButton);
       await _pumpFrames(tester, 2);
