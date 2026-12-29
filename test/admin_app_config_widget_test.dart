@@ -203,6 +203,20 @@ Future<void> _openAppConfiguration(WidgetTester tester) async {
   await _pumpFrames(tester, frames: 10);
 }
 
+Future<void> _scrollToAdminAction(WidgetTester tester, Finder target) async {
+  final pageScrollable = find.descendant(
+    of: find.byKey(const ValueKey('admin-resource-page-scroll')),
+    matching: find.byType(Scrollable),
+  ).first;
+  await tester.scrollUntilVisible(
+    target,
+    320,
+    scrollable: pageScrollable,
+    maxScrolls: 12,
+  );
+  await tester.pump();
+}
+
 Map<String, dynamic> _requestBody(RequestOptions request) {
   final raw = request.data;
   if (raw is Map) return Map<String, dynamic>.from(raw);
@@ -279,7 +293,7 @@ void main() {
       await _pumpFrames(tester, frames: 3);
 
       final saveDraft = find.text('حفظ المسودة');
-      await tester.ensureVisible(saveDraft);
+      await _scrollToAdminAction(tester, saveDraft);
       await tester.tap(saveDraft);
       await _pumpFrames(tester, frames: 10);
 
@@ -296,7 +310,7 @@ void main() {
       );
 
       final publish = find.text('نشر النسخة');
-      await tester.ensureVisible(publish);
+      await _scrollToAdminAction(tester, publish);
       expect(publish, findsOneWidget);
       await tester.tap(publish);
       await _pumpFrames(tester, frames: 4);
@@ -319,7 +333,7 @@ void main() {
       );
 
       final restore = find.text('استرجاع');
-      await tester.ensureVisible(restore);
+      await _scrollToAdminAction(tester, restore);
       await tester.tap(restore);
       await _pumpFrames(tester, frames: 4);
       expect(find.text('استرجاع نسخة منشورة؟'), findsOneWidget);
@@ -366,7 +380,7 @@ void main() {
       await _pumpFrames(tester, frames: 2);
 
       final saveDraft = find.text('حفظ المسودة');
-      await tester.ensureVisible(saveDraft);
+      await _scrollToAdminAction(tester, saveDraft);
       await tester.tap(saveDraft);
       await _pumpFrames(tester, frames: 4);
 
