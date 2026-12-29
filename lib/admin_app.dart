@@ -3748,26 +3748,16 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     }
 
     final pushController = context.read<AdminAppController>();
-    final pushAllowed = pushController.can('notifications.push');
-    assert(() {
-      debugPrint(
-        'ADMIN_PUSH_ACCESS endpoint=${widget.endpoint} '
-        'controller=${identityHashCode(pushController)} '
-        'session=${pushController.session?.id} '
-        'role=${pushController.session?.role} '
-        'permissions=${pushController.session?.permissions.toList()} '
-        'allowed=$pushAllowed',
-      );
-      return true;
-    }());
-    final pushComposer = widget.endpoint == 'admin/notifications' && pushAllowed
-        ? _PushNotificationComposer(
-            controller: pushController,
-            pushReady: pushReady,
-            fcmSubscriptions: fcmSubscriptionCount,
-            onQueued: _refresh,
-          )
-        : null;
+    final pushComposer =
+        widget.endpoint == 'admin/notifications' &&
+                pushController.can('notifications.push')
+            ? _PushNotificationComposer(
+                controller: pushController,
+                pushReady: pushReady,
+                fcmSubscriptions: fcmSubscriptionCount,
+                onQueued: _refresh,
+              )
+            : null;
 
     if (widget.endpoint == 'admin/app-config' && root != null) {
       return _AppConfigEditor(
