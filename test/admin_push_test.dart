@@ -190,10 +190,27 @@ void main() {
           .toList();
       debugPrint('PUSH_TEST_LOCALE=$appLocale');
       debugPrint('PUSH_TEST_TEXTS=$pushRelatedTexts');
-      debugPrint(
-        'PUSH_TEST_TITLE_COUNT=${tester.widgetList<Text>(find.text('إشعار فوري عبر FCM', skipOffstage: false)).length}',
+      final pushTitleFinder =
+          find.text('إشعار فوري عبر FCM', skipOffstage: false);
+      final offstageAncestors = find.ancestor(
+        of: pushTitleFinder,
+        matching: find.byType(Offstage, skipOffstage: false),
       );
-      expect(find.text('إشعار فوري عبر FCM', skipOffstage: false), findsOneWidget);
+      final scrollableAncestors = find.ancestor(
+        of: pushTitleFinder,
+        matching: find.byType(Scrollable, skipOffstage: false),
+      );
+      debugPrint(
+        'PUSH_TEST_TITLE_COUNT=${tester.widgetList<Text>(pushTitleFinder).length}',
+      );
+      debugPrint(
+        'PUSH_TEST_OFFSTAGE=${tester.widgetList<Offstage>(offstageAncestors).map((widget) => widget.offstage).toList()}',
+      );
+      debugPrint(
+        'PUSH_TEST_SCROLLABLE_ANCESTORS=${tester.widgetList<Scrollable>(scrollableAncestors).length}',
+      );
+      debugPrint('PUSH_TEST_TITLE_RECT=${tester.getRect(pushTitleFinder)}');
+      expect(pushTitleFinder, findsOneWidget);
       expect(find.textContaining('اشتراكات FCM المسجلة: 3'), findsOneWidget);
 
       final audience = find.byWidgetPredicate(
