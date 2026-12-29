@@ -206,6 +206,16 @@ Future<void> _openAppConfiguration(WidgetTester tester) async {
 Finder _resourceScroll() =>
     find.byKey(const ValueKey('admin-resource-page-scroll'));
 
+Map<String, dynamic> _requestBody(RequestOptions request) {
+  final raw = request.data;
+  if (raw is Map) return Map<String, dynamic>.from(raw);
+  if (raw is String) {
+    final decoded = jsonDecode(raw);
+    if (decoded is Map) return Map<String, dynamic>.from(decoded);
+  }
+  return <String, dynamic>{};
+}
+
 void main() {
   testWidgets(
     'config.read displays active revision and history without mutation controls',
@@ -264,7 +274,7 @@ void main() {
       final editorFinder = find.byType(TextField).first;
       final editor = tester.widget<TextField>(editorFinder);
       const payload = '{"features":{"enable_stream":false,"enable_download":true}}';
-      editor.controller!.value = const TextEditingValue(
+      editor.controller!.value = TextEditingValue(
         text: payload,
         selection: TextSelection.collapsed(offset: payload.length),
       );
@@ -281,7 +291,7 @@ void main() {
             request.method.toUpperCase() == 'POST' &&
             request.uri.path.endsWith('/admin/app-config/drafts'),
       );
-      final createBody = Map<String, dynamic>.from(createRequest.data as Map);
+      final createBody = _requestBody(createRequest);
       expect(createBody['schema_version'], 1);
       expect(
         (createBody['payload'] as Map)['features']['enable_stream'],
@@ -351,7 +361,7 @@ void main() {
 
       final editor = tester.widget<TextField>(find.byType(TextField).first);
       const invalidPayload = '[not-an-object]';
-      editor.controller!.value = const TextEditingValue(
+      editor.controller!.value = TextEditingValue(
         text: invalidPayload,
         selection: TextSelection.collapsed(offset: invalidPayload.length),
       );
