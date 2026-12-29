@@ -228,16 +228,26 @@ void main() {
       final pushBody = _field('نص إشعار Push');
       await _scrollToNotificationWidget(tester, pushBody);
       await tester.enterText(pushBody, 'Please review your account settings.');
-      final sendButton = find.text('إرسال إشعار Push', skipOffstage: false);
+      final sendLabel = find.text('إرسال إشعار Push', skipOffstage: false);
+      final sendButton = find.ancestor(
+        of: sendLabel,
+        matching: find.byType(FilledButton),
+      ).first;
       await _scrollToNotificationWidget(tester, sendButton);
+      await tester.ensureVisible(sendButton);
+      await _pumpFrames(tester, 2);
       await tester.tap(sendButton);
       await _pumpFrames(tester, 12);
 
-      final request = harness.adapter.requests.singleWhere(
-        (item) =>
-            item.method == 'POST' &&
-            item.uri.path.endsWith('/admin/notifications/push'),
-      );
+      final pushRequests = harness.adapter.requests
+          .where(
+            (item) =>
+                item.method == 'POST' &&
+                item.uri.path.endsWith('/admin/notifications/push'),
+          )
+          .toList();
+      expect(pushRequests, hasLength(1));
+      final request = pushRequests.single;
       final raw = request.data;
       final payload = raw is Map
           ? Map<String, dynamic>.from(raw)
