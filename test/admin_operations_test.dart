@@ -258,6 +258,7 @@ void main() {
         'releases.publish',
         'releases.block',
         'releases.restore',
+        'releases.delete',
       });
       addTearDown(harness.dispose);
 
@@ -300,9 +301,10 @@ void main() {
       await controller.updateReleaseStatus('release-8', 'publish');
       await controller.updateReleaseStatus('release-8', 'block');
       await controller.updateReleaseStatus('release-8', 'restore');
+      await controller.deleteRelease('release-8');
 
       final requests = harness.adapter.requests;
-      expect(requests, hasLength(9));
+      expect(requests, hasLength(10));
       final expected = [
         ('POST', 'admin/administrators'),
         ('PATCH', 'admin/administrators/22/permissions'),
@@ -313,6 +315,7 @@ void main() {
         ('POST', 'admin/releases/release-8/publish'),
         ('POST', 'admin/releases/release-8/block'),
         ('POST', 'admin/releases/release-8/restore'),
+        ('DELETE', 'admin/releases/release-8'),
       ];
       for (var index = 0; index < expected.length; index++) {
         _expectRequest(

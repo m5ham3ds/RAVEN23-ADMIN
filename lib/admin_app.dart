@@ -909,6 +909,7 @@ class AdminAppController extends ChangeNotifier {
       'devices.read', 'devices.block', 'devices.restore',
       'notifications.read', 'notifications.publish', 'notifications.push', 'notifications.delete',
       'releases.read', 'releases.publish', 'releases.block', 'releases.restore',
+      'releases.delete',
       'config.read', 'config.write', 'config.publish', 'system.maintenance', 'admins.read',
       'admins.invite', 'admins.update_permissions', 'admins.revoke', 'audit.read',
     };
@@ -1006,6 +1007,20 @@ class AdminAppController extends ChangeNotifier {
         'force_update': forceUpdate,
       },
     );
+  }
+
+  Future<void> deleteRelease(String releaseId) async {
+    if (!can('releases.delete')) {
+      throw const AdminApiException('Release deletion permission is required.');
+    }
+    if (releaseId.trim().isEmpty) {
+      throw const AdminApiException('Invalid release ID.');
+    }
+    final client = apiClient;
+    if (client == null) {
+      throw const AdminApiException('The administrator API is not configured.');
+    }
+    await client.deleteAdmin('admin/releases/$releaseId');
   }
 
   Future<void> updateReleaseStatus(String releaseId, String action) async {
@@ -2413,6 +2428,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     'releases.publish',
     'releases.block',
     'releases.restore',
+    'releases.delete',
     'config.read',
     'config.write',
     'config.publish',
@@ -2917,31 +2933,42 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         );
       }
     } else if (widget.endpoint == 'admin/releases') {
-      final canEditDraft = item['status']?.toString() == 'draft' &&
-          controller.can('releases.publish');
-      final editButton = canEditDraft
+      final canEdit = controller.can('releases.publish');
+      final canDelete = controller.can('releases.delete');
+      final editButton = canEdit
           ? IconButton(
-              tooltip: adminText(context, 'تعديل المسودة', 'Edit draft'),
+              tooltip: adminText(context, 'تعديل الإصدار', 'Edit release'),
               onPressed: () => _editRelease(context, item),
               icon: const Icon(Icons.edit_outlined),
             )
           : null;
       final statusButton = _releaseActionButton(context, item, controller);
+      final deleteButton = canDelete
+          ? IconButton(
+              tooltip: adminText(context, 'حذف الإصدار', 'Delete release'),
+              onPressed: () => _confirmDeleteRelease(context, item, controller),
+              icon: const Icon(Icons.delete_outline, color: Color(0xFFFF7777)),
+            )
+          : null;
       assert(() {
         debugPrint(
           'ADMIN_RELEASE_ACTION page=${identityHashCode(this)} '
           'id=${item['id']} status=${item['status']} '
-          'canEditDraft=$canEditDraft editButton=${editButton != null} '
-          'statusButton=${statusButton != null}',
+          'canEdit=$canEdit canDelete=$canDelete '
+          'editButton=${editButton != null} '
+          'statusButton=${statusButton != null} '
+          'deleteButton=${deleteButton != null}',
         );
         return true;
       }());
-      trailing = editButton != null && statusButton != null
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [editButton, statusButton],
-            )
-          : editButton ?? statusButton;
+      final actions = [
+        if (editButton != null) editButton,
+        if (statusButton != null) statusButton,
+        if (deleteButton != null) deleteButton,
+      ];
+      trailing = actions.isEmpty
+          ? null
+          : Row(mainAxisSize: MainAxisSize.min, children: actions);
     }
 
     final deviceName = item['device_name']?.toString().trim() ?? '';
@@ -3316,10 +3343,12 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     Map<dynamic, dynamic> item,
   ) async {
     final id = item['id']?.toString() ?? '';
-    if (id.isEmpty || item['status']?.toString() != 'draft') return;
+    if (id.isEmpty) return;
     final controller = context.read<AdminAppController>();
     final messenger = ScaffoldMessenger.of(context);
-    final successMessage = adminText(context, 'تم تحديث مسودة الإصدار.', 'Release draft updated.');
+    final currentStatus = item['status']?.toString() ?? 'draft';
+    final isPublished = currentStatus == 'published';
+    final successMessage = adminText(context, 'تم تحديث بيانات الإصدار.', 'Release updated.');
     final version = TextEditingController(text: item['version']?.toString() ?? '');
     final build = TextEditingController(text: item['build_number']?.toString() ?? '');
     final minimum = TextEditingController(text: item['minimum_supported_build']?.toString() ?? '');
@@ -3353,13 +3382,30 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text(adminText(dialogContext, 'تعديل مسودة الإصدار', 'Edit release draft')),
+          title: Text(adminText(dialogContext, 'تعديل الإصدار', 'Edit release')),
           content: SizedBox(
             width: 460,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (isPublished)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0x22F0B44D),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        adminText(
+                          dialogContext,
+                          'تنبيه: هذا الإصدار منشور ويؤثر في سياسة التحديث. سيُطبّق التعديل فور حفظه، مع الاحتفاظ بحالة النشر الحالية.',
+                          'Warning: this release is published and affects update policy. Changes apply immediately while its published status is preserved.',
+                        ),
+                        style: const TextStyle(height: 1.4),
+                      ),
+                    ),
                   DropdownButtonFormField<String>(
                     isExpanded: true,
                     initialValue: platform,
@@ -3429,7 +3475,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                       });
                     },
               style: FilledButton.styleFrom(backgroundColor: _accent),
-              child: Text(adminText(dialogContext, 'حفظ المسودة', 'Save draft')),
+              child: Text(adminText(dialogContext, 'حفظ التعديلات', 'Save changes')),
             ),
           ],
         ),
@@ -3459,6 +3505,60 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       await _refresh();
       if (!mounted || !messenger.mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(successMessage)));
+    } catch (error) {
+      if (messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    }
+  }
+
+  Future<void> _confirmDeleteRelease(
+    BuildContext context,
+    Map<dynamic, dynamic> item,
+    AdminAppController controller,
+  ) async {
+    final id = item['id']?.toString() ?? '';
+    if (id.isEmpty) return;
+    final status = item['status']?.toString() ?? 'unknown';
+    final version = item['version']?.toString() ?? id;
+    final isPublished = status == 'published';
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(adminText(dialogContext, 'حذف الإصدار نهائياً؟', 'Permanently delete release?')),
+        content: Text(adminText(
+          dialogContext,
+          isPublished
+              ? 'الإصدار $version منشور حالياً. حذفه سيزيله من سياسة التحديث النشطة فوراً. سيُحفظ سجل تدقيق بالبيانات الأساسية للعملية. لا يمكن التراجع عن الحذف.'
+              : 'سيُحذف الإصدار $version وحالته الحالية نهائياً. سيُحفظ سجل تدقيق بالبيانات الأساسية للعملية.',
+          isPublished
+              ? 'Release $version is currently published. Deleting it immediately removes it from active update policy. An audit snapshot of its key metadata is retained. This cannot be undone.'
+              : 'Release $version and its current status will be permanently deleted. An audit snapshot of its key metadata is retained.',
+        )),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(adminText(dialogContext, 'إلغاء', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB83C3C)),
+            child: Text(adminText(dialogContext, 'حذف نهائياً', 'Delete permanently')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !navigator.mounted) return;
+    try {
+      await controller.deleteRelease(id);
+      if (!mounted || !messenger.mounted) return;
+      await _refresh();
+      if (!mounted || !messenger.mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text(adminText(context, 'تم حذف الإصدار.', 'Release deleted.'))),
+      );
     } catch (error) {
       if (messenger.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(error.toString())));

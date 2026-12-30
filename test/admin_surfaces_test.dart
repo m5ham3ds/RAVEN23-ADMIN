@@ -187,6 +187,12 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
       };
     }
 
+    if (method == 'DELETE' && path.startsWith('admin/releases/')) {
+      final id = path.substring('admin/releases/'.length);
+      releases.removeWhere((item) => item['id']?.toString() == id);
+      return {'success': true, 'data': {'id': id, 'deleted': true}};
+    }
+
     if (method == 'PUT' &&
         path.startsWith('admin/releases/') &&
         !path.endsWith('/publish') &&
@@ -341,6 +347,7 @@ class _SurfaceHarness {
         'releases.publish',
         'releases.block',
         'releases.restore',
+        'releases.delete',
         'admins.read',
         'admins.update_permissions',
         'admins.revoke',
