@@ -1776,12 +1776,14 @@ class _AdminShellState extends State<_AdminShell> {
     final selected = visible[index];
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final primary = visible.where((item) => const {
-          'admin/overview', 'admin/users', 'admin/notifications', 'admin/releases',
+          'admin/overview',
+          'admin/users',
+          'admin/notifications',
+          'admin/releases',
+          'admin/runtime-config',
         }.contains(item.endpoint)).toList();
-    final moreSelected =
-        !primary.any((item) => item.endpoint == selected.endpoint);
     final mobileIndex =
-        moreSelected ? primary.length : primary.indexWhere((item) => item.endpoint == selected.endpoint);
+        primary.indexWhere((item) => item.endpoint == selected.endpoint);
 
     return Scaffold(
       drawer: wide
@@ -1903,15 +1905,12 @@ class _AdminShellState extends State<_AdminShell> {
       bottomNavigationBar: wide || primary.isEmpty
           ? null
           : NavigationBar(
-              selectedIndex: mobileIndex.clamp(0, primary.length),
+              selectedIndex: (mobileIndex < 0 ? 0 : mobileIndex)
+                  .clamp(0, primary.length - 1),
               onDestinationSelected: (value) {
-                if (value == primary.length) {
-                  _showMoreNavigation(context, visible);
-                } else {
-                  final destinationIndex = visible.indexOf(primary[value]);
-                  if (destinationIndex >= 0) {
-                    setState(() => _selectedIndex = destinationIndex);
-                  }
+                final destinationIndex = visible.indexOf(primary[value]);
+                if (destinationIndex >= 0) {
+                  setState(() => _selectedIndex = destinationIndex);
                 }
               },
               destinations: [
@@ -1921,52 +1920,8 @@ class _AdminShellState extends State<_AdminShell> {
                     selectedIcon: Icon(item.icon, color: _accent),
                     label: _label(context, item),
                   ),
-                NavigationDestination(
-                  icon: const Icon(Icons.grid_view_rounded),
-                  selectedIcon: const Icon(Icons.grid_view_rounded, color: _accent),
-                  label: adminText(context, 'المزيد', 'More'),
-                ),
               ],
             ),
-    );
-  }
-
-  void _showMoreNavigation(
-    BuildContext context,
-    List<_AdminDestination> visible,
-  ) {
-    final extras = visible.where((item) => !const {
-      'admin/overview',
-      'admin/users',
-      'admin/notifications',
-      'admin/releases',
-    }.contains(item.endpoint)).toList();
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: _surface,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final item in extras)
-                ListTile(
-                  leading: Icon(item.icon, color: _accent),
-                  title: Text(_label(sheetContext, item)),
-                  onTap: () {
-                    final destinationIndex = visible.indexOf(item);
-                    if (destinationIndex >= 0) {
-                      setState(() => _selectedIndex = destinationIndex);
-                    }
-                    Navigator.of(sheetContext).pop();
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
