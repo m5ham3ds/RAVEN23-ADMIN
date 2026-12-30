@@ -189,12 +189,9 @@ Future<void> _mountAdminAtPhoneWidth(
 }
 
 Future<void> _openAppConfiguration(WidgetTester tester) async {
-  final more = find.descendant(
-    of: find.byType(NavigationBar),
-    matching: find.text('المزيد'),
-  );
-  expect(more, findsOneWidget);
-  await tester.tap(more);
+  final drawerButton = find.byTooltip('القائمة الجانبية');
+  expect(drawerButton, findsOneWidget);
+  await tester.tap(drawerButton);
   await _pumpFrames(tester, frames: 4);
 
   final destination = find.text('إعدادات التطبيق');
