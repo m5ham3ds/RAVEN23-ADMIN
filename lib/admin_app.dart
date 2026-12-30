@@ -1084,25 +1084,7 @@ class AdminAppController extends ChangeNotifier {
 
   Future<void> deleteDevice(String deviceId) async {
     if (deviceId.length != 36 ||
-        !RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(deviceId)) {
-      throw const AdminApiException('Invalid device identifier.');
-    }
-    if (!can('devices.delete')) {
-      throw const AdminApiException('Device deletion permission is required.');
-    }
-    final client = apiClient;
-    if (client == null) {
-      throw const AdminApiException('The administrator API is not configured.');
-    }
-    await client.deleteAdmin('admin/devices/$deviceId');
-  }
-
-  Future<dynamic> loadResource(
-    String endpoint, {
-    required String permission,
-    Map<String, dynamic>? query,
-  }) async {
-    if (!can(permission)) {
+        !RegExp(r'^[0-9a-fA-F-]{36}    if (!can(permission)) {
       throw const AdminApiException(
         'This administrator does not have permission to view the section.',
       );
@@ -1920,7 +1902,8 @@ class _AdminShellState extends State<_AdminShell> {
       bottomNavigationBar: wide || primary.isEmpty
           ? null
           : NavigationBar(
-              selectedIndex: mobileIndex.clamp(0, primary.length - 1),
+              selectedIndex: (mobileIndex < 0 ? 0 : mobileIndex)
+                  .clamp(0, primary.length - 1),
               onDestinationSelected: (value) {
                 final destinationIndex = visible.indexOf(primary[value]);
                 if (destinationIndex >= 0) {
@@ -2389,7 +2372,6 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     'devices.read',
     'devices.block',
     'devices.restore',
-    'devices.delete',
     'notifications.read',
     'notifications.publish',
     'notifications.push',
@@ -2890,7 +2872,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       final canBlock = controller.can('devices.block');
       final canRestore = controller.can('devices.restore');
       final canDelete = controller.can('devices.delete');
-      final deviceActions = <Widget>[
+      final actions = <Widget>[
         if (deviceId.isNotEmpty && blocked && canRestore)
           IconButton(
             tooltip: adminText(context, 'فك حظر الجهاز', 'Restore device'),
@@ -2912,8 +2894,8 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
             icon: const Icon(Icons.delete_outline, color: Color(0xFFFF7777)),
           ),
       ];
-      if (deviceActions.isNotEmpty) {
-        trailing = Row(mainAxisSize: MainAxisSize.min, children: deviceActions);
+      if (actions.isNotEmpty) {
+        trailing = Row(mainAxisSize: MainAxisSize.min, children: actions);
       }
     } else if (widget.endpoint == 'admin/releases') {
       final canEdit = controller.can('releases.publish');
@@ -4328,9 +4310,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     final confirmed = await _showDialogAndWaitForTransition<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(
-          adminText(dialogContext, 'حذف الجهاز نهائياً؟', 'Permanently delete this device?'),
-        ),
+        title: Text(adminText(dialogContext, 'حذف الجهاز نهائياً؟', 'Permanently delete this device?')),
         content: SizedBox(
           width: 440,
           child: Column(
@@ -4350,8 +4330,8 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
               Text(
                 adminText(
                   dialogContext,
-                  'عدد معرّفات التثبيت المرتبطة: $installationCount',
-                  'Linked installation identifiers: $installationCount',
+                  'عدد معرّفات التثبيت المرتبطة: ${installationCount}',
+                  'Linked installation identifiers: ${installationCount}',
                 ),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
@@ -4381,7 +4361,6 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       ),
     );
     if (confirmed != true || !mounted) return;
-
     final controller = context.read<AdminAppController>();
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -4392,7 +4371,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
       messenger.showSnackBar(SnackBar(
         content: Text(adminText(
           context,
-          'تم حذف الجهاز وجلساته واشتراكاته المرتبطة.',
+          'تم حذف الجهاز وجلساته واشتراكات الإشعارات المرتبطة.',
           'Device registrations, sessions and push subscriptions were deleted.',
         )),
       ));
@@ -6759,14 +6738,12 @@ class _AdminShellState extends State<_AdminShell> {
     final selected = visible[index];
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final primary = visible.where((item) => const {
-          'admin/overview',
-          'admin/users',
-          'admin/notifications',
-          'admin/releases',
-          'admin/runtime-config',
+          'admin/overview', 'admin/users', 'admin/notifications', 'admin/releases',
         }.contains(item.endpoint)).toList();
+    final moreSelected =
+        !primary.any((item) => item.endpoint == selected.endpoint);
     final mobileIndex =
-        primary.indexWhere((item) => item.endpoint == selected.endpoint);
+        moreSelected ? primary.length : primary.indexWhere((item) => item.endpoint == selected.endpoint);
 
     return Scaffold(
       drawer: wide
@@ -6888,12 +6865,15 @@ class _AdminShellState extends State<_AdminShell> {
       bottomNavigationBar: wide || primary.isEmpty
           ? null
           : NavigationBar(
-              selectedIndex: (mobileIndex < 0 ? 0 : mobileIndex)
-                  .clamp(0, primary.length - 1),
+              selectedIndex: mobileIndex.clamp(0, primary.length),
               onDestinationSelected: (value) {
-                final destinationIndex = visible.indexOf(primary[value]);
-                if (destinationIndex >= 0) {
-                  setState(() => _selectedIndex = destinationIndex);
+                if (value == primary.length) {
+                  _showMoreNavigation(context, visible);
+                } else {
+                  final destinationIndex = visible.indexOf(primary[value]);
+                  if (destinationIndex >= 0) {
+                    setState(() => _selectedIndex = destinationIndex);
+                  }
                 }
               },
               destinations: [
@@ -6903,8 +6883,52 @@ class _AdminShellState extends State<_AdminShell> {
                     selectedIcon: Icon(item.icon, color: _accent),
                     label: _label(context, item),
                   ),
+                NavigationDestination(
+                  icon: const Icon(Icons.grid_view_rounded),
+                  selectedIcon: const Icon(Icons.grid_view_rounded, color: _accent),
+                  label: adminText(context, 'المزيد', 'More'),
+                ),
               ],
             ),
+    );
+  }
+
+  void _showMoreNavigation(
+    BuildContext context,
+    List<_AdminDestination> visible,
+  ) {
+    final extras = visible.where((item) => !const {
+      'admin/overview',
+      'admin/users',
+      'admin/notifications',
+      'admin/releases',
+    }.contains(item.endpoint)).toList();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _surface,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final item in extras)
+                ListTile(
+                  leading: Icon(item.icon, color: _accent),
+                  title: Text(_label(sheetContext, item)),
+                  onTap: () {
+                    final destinationIndex = visible.indexOf(item);
+                    if (destinationIndex >= 0) {
+                      setState(() => _selectedIndex = destinationIndex);
+                    }
+                    Navigator.of(sheetContext).pop();
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -7358,7 +7382,6 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     'devices.read',
     'devices.block',
     'devices.restore',
-    'devices.delete',
     'notifications.read',
     'notifications.publish',
     'notifications.push',
