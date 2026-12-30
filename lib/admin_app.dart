@@ -3787,6 +3787,9 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         ? root['summary'] as Map
         : const <dynamic, dynamic>{};
     final pushReady = root?['push_delivery_ready'] == true;
+    final pushReadiness = root?['push_readiness'] is Map
+        ? Map<String, dynamic>.from(root!['push_readiness'] as Map)
+        : const <String, dynamic>{};
     final pushDispatchDriver =
         root?['push_dispatch_driver']?.toString() ?? 'database';
     final fcmSubscriptionCount = int.tryParse(
@@ -3856,6 +3859,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
             ? _PushNotificationComposer(
                 controller: pushController,
                 pushReady: pushReady,
+                pushReadiness: pushReadiness,
                 fcmSubscriptions: fcmSubscriptionCount,
                 dispatchDriver: pushDispatchDriver,
                 onQueued: _refresh,
@@ -4685,6 +4689,7 @@ class _PushNotificationComposer extends StatefulWidget {
   const _PushNotificationComposer({
     required this.controller,
     required this.pushReady,
+    this.pushReadiness = const <String, dynamic>{},
     required this.fcmSubscriptions,
     required this.dispatchDriver,
     required this.onQueued,
@@ -4692,6 +4697,7 @@ class _PushNotificationComposer extends StatefulWidget {
 
   final AdminAppController controller;
   final bool pushReady;
+  final Map<String, dynamic> pushReadiness;
   final int fcmSubscriptions;
   final String dispatchDriver;
   final Future<void> Function() onQueued;
@@ -4773,8 +4779,38 @@ class _PushNotificationComposerState extends State<_PushNotificationComposer> {
     }
   }
 
+  String _readinessLabel(String code, bool arabic) => switch (code) {
+        'push_enabled' => arabic
+            ? 'RAVEN23_PUSH_ENABLED غير مفعّل'
+            : 'RAVEN23_PUSH_ENABLED is false',
+        'provider_fcm' => arabic
+            ? 'مزود الإشعارات ليس FCM'
+            : 'Push provider is not FCM',
+        'dispatch_driver_supported' => arabic
+            ? 'مسار إرسال الإشعارات غير مدعوم'
+            : 'Unsupported push dispatch driver',
+        'service_account_json_present' => arabic
+            ? 'بيانات Firebase Service Account غير موجودة'
+            : 'Firebase Service Account JSON is missing',
+        'service_account_json_valid' => arabic
+            ? 'بيانات Firebase Service Account غير صالحة'
+            : 'Firebase Service Account JSON is invalid',
+        'project_id_present' => arabic
+            ? 'معرّف مشروع Firebase غير موجود'
+            : 'Firebase project ID is missing',
+        'cloudflare_queue_configured' => arabic
+            ? 'إعدادات Cloudflare Queue غير مكتملة'
+            : 'Cloudflare Queue configuration is incomplete',
+        _ => code,
+      };
+
   @override
   Widget build(BuildContext context) {
+    final missing = widget.pushReadiness['missing'] is List
+        ? (widget.pushReadiness['missing'] as List)
+            .map((value) => value.toString())
+            .toList()
+        : const <String>[];
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -4823,13 +4859,46 @@ class _PushNotificationComposerState extends State<_PushNotificationComposer> {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: _outline),
                 ),
-                child: Text(
-                  adminText(
-                    context,
-                    'الإرسال متوقف على الخادم. يلزم تفعيل RAVEN23_PUSH_ENABLED وضبط RAVEN23_PUSH_PROVIDER=fcm وRAVEN23_PUSH_DISPATCH_DRIVER=cloudflare، مع بيانات Firebase Service Account السرية وإعدادات Queue.',
-                    'FCM is not ready on the server. Configure RAVEN23_PUSH_ENABLED, RAVEN23_PUSH_PROVIDER=fcm, RAVEN23_PUSH_DISPATCH_DRIVER=cloudflare, the Cloudflare Queue settings and the secret Firebase service-account value before sending.',
-                  ),
-                  style: const TextStyle(color: _muted, height: 1.4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      adminText(
+                        context,
+                        'لم يجهز الخادم إرسال FCM بعد. هذه أسباب التعطيل التي أبلغ بها الباك إند:',
+                        'The server has not prepared FCM delivery. Backend readiness checks report:',
+                      ),
+                      style: const TextStyle(color: _muted, height: 1.4),
+                    ),
+                    const SizedBox(height: 8),
+                    if (missing.isEmpty)
+                      Text(
+                        adminText(
+                          context,
+                          'لا تتوفر تفاصيل التشخيص بعد. حدّث الباك إند ثم أعد تحميل الصفحة.',
+                          'No readiness details are available yet. Update the backend and reload this page.',
+                        ),
+                        style: const TextStyle(color: _muted),
+                      )
+                    else
+                      for (final code in missing)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 5),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.error_outline, size: 17, color: Color(0xFFFF7777)),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: Text(
+                                  _readinessLabel(code, Localizations.localeOf(context).languageCode == 'ar'),
+                                  style: const TextStyle(color: _muted, height: 1.35),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                  ],
                 ),
               ),
             ] else ...[
