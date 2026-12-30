@@ -43,6 +43,7 @@ class _PushAdapter implements HttpClientAdapter {
               'push_delivery_enabled': true,
               'push_delivery_ready': true,
               'push_provider': 'fcm',
+              'push_dispatch_driver': 'cloudflare',
               'items': <dynamic>[],
               'announcements': <dynamic>[],
             },
@@ -197,6 +198,10 @@ void main() {
           find.textContaining('اشتراكات FCM المسجلة: 3', skipOffstage: false);
       await _scrollToNotificationWidget(tester, subscriptionCount);
       expect(subscriptionCount, findsOneWidget);
+      final routeLabel =
+          find.textContaining('مسار التسليم: cloudflare', skipOffstage: false);
+      await _scrollToNotificationWidget(tester, routeLabel);
+      expect(routeLabel, findsOneWidget);
 
       final audience = find.byWidgetPredicate(
         (widget) =>

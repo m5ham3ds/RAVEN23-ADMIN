@@ -3687,6 +3687,8 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
         ? root['summary'] as Map
         : const <dynamic, dynamic>{};
     final pushReady = root?['push_delivery_ready'] == true;
+    final pushDispatchDriver =
+        root?['push_dispatch_driver']?.toString() ?? 'database';
     final fcmSubscriptionCount = int.tryParse(
           notificationSummary['fcm_subscriptions']?.toString() ?? '',
         ) ??
@@ -3755,6 +3757,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
                 controller: pushController,
                 pushReady: pushReady,
                 fcmSubscriptions: fcmSubscriptionCount,
+                dispatchDriver: pushDispatchDriver,
                 onQueued: _refresh,
               )
             : null;
@@ -4583,12 +4586,14 @@ class _PushNotificationComposer extends StatefulWidget {
     required this.controller,
     required this.pushReady,
     required this.fcmSubscriptions,
+    required this.dispatchDriver,
     required this.onQueued,
   });
 
   final AdminAppController controller;
   final bool pushReady;
   final int fcmSubscriptions;
+  final String dispatchDriver;
   final Future<void> Function() onQueued;
 
   @override
@@ -4700,6 +4705,15 @@ class _PushNotificationComposerState extends State<_PushNotificationComposer> {
               ),
               style: const TextStyle(color: _muted, fontWeight: FontWeight.w700),
             ),
+            const SizedBox(height: 6),
+            Text(
+              adminText(
+                context,
+                'مسار التسليم: ${widget.dispatchDriver}',
+                'Delivery route: ${widget.dispatchDriver}',
+              ),
+              style: const TextStyle(color: _muted, fontWeight: FontWeight.w700),
+            ),
             if (!widget.pushReady) ...[
               const SizedBox(height: 12),
               Container(
@@ -4712,8 +4726,8 @@ class _PushNotificationComposerState extends State<_PushNotificationComposer> {
                 child: Text(
                   adminText(
                     context,
-                    'الإرسال متوقف على الخادم. يلزم ضبط RAVEN23_PUSH_ENABLED وRAVEN23_PUSH_PROVIDER=fcm وبيانات Firebase Service Account السرية قبل تفعيل هذه الوظيفة.',
-                    'FCM is not ready on the server. Configure RAVEN23_PUSH_ENABLED, RAVEN23_PUSH_PROVIDER=fcm and the secret Firebase service-account environment value before sending.',
+                    'الإرسال متوقف على الخادم. يلزم تفعيل RAVEN23_PUSH_ENABLED وضبط RAVEN23_PUSH_PROVIDER=fcm وRAVEN23_PUSH_DISPATCH_DRIVER=cloudflare، مع بيانات Firebase Service Account السرية وإعدادات Queue.',
+                    'FCM is not ready on the server. Configure RAVEN23_PUSH_ENABLED, RAVEN23_PUSH_PROVIDER=fcm, RAVEN23_PUSH_DISPATCH_DRIVER=cloudflare, the Cloudflare Queue settings and the secret Firebase service-account value before sending.',
                   ),
                   style: const TextStyle(color: _muted, height: 1.4),
                 ),
