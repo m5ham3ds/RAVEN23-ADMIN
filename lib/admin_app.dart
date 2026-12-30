@@ -2390,6 +2390,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     'devices.read',
     'devices.block',
     'devices.restore',
+    'devices.delete',
     'notifications.read',
     'notifications.publish',
     'notifications.push',
