@@ -1040,7 +1040,7 @@ void main() {
       await _scrollResourcePageTo(tester, editDraft);
       await tester.tap(editDraft);
       await _pumpFrames(tester, frames: 4);
-      expect(find.text('تعديل مسودة الإصدار'), findsOneWidget);
+      expect(find.text('تعديل الإصدار'), findsOneWidget);
 
       final draftFields = find.descendant(
         of: find.byType(AlertDialog),
