@@ -3553,9 +3553,9 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     if (confirmed != true || !navigator.mounted) return;
     try {
       await controller.deleteRelease(id);
-      if (!mounted || !messenger.mounted) return;
+      if (!context.mounted || !messenger.mounted) return;
       await _refresh();
-      if (!mounted || !messenger.mounted) return;
+      if (!context.mounted || !messenger.mounted) return;
       messenger.showSnackBar(
         SnackBar(content: Text(adminText(context, 'تم حذف الإصدار.', 'Release deleted.'))),
       );
