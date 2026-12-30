@@ -1163,6 +1163,37 @@ void main() {
         reason: 'The release list must refresh after a status mutation.',
       );
 
+      // Editing is available even while blocked. The update must preserve
+      // the blocked state, rather than silently publishing the release again.
+      final editBlocked = _resourcePageIcon(Icons.edit_outlined);
+      await _pumpUntilFinder(tester, editBlocked);
+      await _scrollResourcePageTo(tester, editBlocked);
+      await tester.tap(editBlocked);
+      await _pumpFrames(tester, frames: 4);
+      expect(find.text('تعديل الإصدار'), findsOneWidget);
+      await tester.enterText(_textFieldWithLabel('رقم الإصدار'), '1.0.1');
+      await tester.enterText(_textFieldWithLabel('رقم البناء'), '101');
+      await tester.enterText(
+        _textFieldWithLabel('رابط التنزيل HTTPS'),
+        'https://downloads.example.test/raven-1.0.1.apk',
+      );
+      final saveChanges = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('حفظ التعديلات'),
+      );
+      await tester.ensureVisible(saveChanges);
+      await tester.tap(saveChanges);
+      await _pumpFrames(tester);
+      expect(harness.adapter.releases.single['version'], '1.0.1');
+      expect(harness.adapter.releases.single['status'], 'blocked');
+      expect(
+        harness.adapter.requests.any(
+          (request) =>
+              request.method == 'PUT' && request.path == 'admin/releases/12',
+        ),
+        isTrue,
+      );
+
       // Clear current and queued success feedback before waiting for the
       // refreshed blocked-release card. Waiting first can observe a transient
       // restore action while the route is still rebuilding after the POST.
@@ -1190,6 +1221,26 @@ void main() {
         isTrue,
       );
       expect(harness.adapter.releases.single['status'], 'published');
+
+      final deleteRelease = _resourcePageIcon(Icons.delete_outline);
+      await _pumpUntilFinder(tester, deleteRelease);
+      await _scrollResourcePageTo(tester, deleteRelease);
+      await tester.tap(deleteRelease);
+      await _pumpFrames(tester, frames: 4);
+      expect(find.text('حذف الإصدار نهائياً؟'), findsOneWidget);
+      await tester.tap(find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('حذف نهائياً'),
+      ));
+      await _pumpFrames(tester);
+      expect(
+        harness.adapter.requests.any(
+          (request) =>
+              request.method == 'DELETE' && request.path == 'admin/releases/12',
+        ),
+        isTrue,
+      );
+      expect(harness.adapter.releases, isEmpty);
       expect(tester.takeException(), isNull);
     },
   );

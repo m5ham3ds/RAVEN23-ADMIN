@@ -454,6 +454,7 @@ void main() {
         () => controller.updateReleaseStatus('release-8', 'publish'),
         () => controller.updateReleaseStatus('release-8', 'block'),
         () => controller.updateReleaseStatus('release-8', 'restore'),
+        () => controller.deleteRelease('release-8'),
         () => controller.loadResource(
               'admin/audit-logs',
               permission: 'audit.read',
