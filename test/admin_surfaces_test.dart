@@ -1068,11 +1068,11 @@ void main() {
       setDialogText(4, 'https://downloads.example.test/raven-1.1.0.apk');
       setDialogText(5, 'Updated release notes');
       await _pumpFrames(tester, frames: 5);
-      final saveDraft = find.descendant(
+      final saveChanges = find.descendant(
         of: find.byType(AlertDialog),
-        matching: find.text('حفظ المسودة'),
+        matching: find.text('حفظ التعديلات'),
       );
-      await tester.tap(saveDraft);
+      await tester.tap(saveChanges);
       await _pumpFrames(tester);
 
       final updateRequest = harness.adapter.requests.lastWhere(
