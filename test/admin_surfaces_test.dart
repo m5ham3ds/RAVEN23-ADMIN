@@ -1177,12 +1177,12 @@ void main() {
         _textFieldWithLabel('رابط التنزيل HTTPS'),
         'https://downloads.example.test/raven-1.0.1.apk',
       );
-      final saveChanges = find.descendant(
+      final saveBlockedChanges = find.descendant(
         of: find.byType(AlertDialog),
         matching: find.text('حفظ التعديلات'),
       );
-      await tester.ensureVisible(saveChanges);
-      await tester.tap(saveChanges);
+      await tester.ensureVisible(saveBlockedChanges);
+      await tester.tap(saveBlockedChanges);
       await _pumpFrames(tester);
       expect(harness.adapter.releases.single['version'], '1.0.1');
       expect(harness.adapter.releases.single['status'], 'blocked');
