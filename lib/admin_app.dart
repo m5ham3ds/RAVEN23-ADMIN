@@ -1084,7 +1084,22 @@ class AdminAppController extends ChangeNotifier {
 
   Future<void> deleteDevice(String deviceId) async {
     if (deviceId.length != 36 ||
-        !RegExp(r'^[0-9a-fA-F-]+    required String permission,
+        !RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(deviceId)) {
+      throw const AdminApiException('Invalid device identifier.');
+    }
+    if (!can('devices.delete')) {
+      throw const AdminApiException('Device deletion permission is required.');
+    }
+    final client = apiClient;
+    if (client == null) {
+      throw const AdminApiException('The administrator API is not configured.');
+    }
+    await client.deleteAdmin('admin/devices/$deviceId');
+  }
+
+  Future<dynamic> loadResource(
+    String endpoint, {
+    required String permission,
     Map<String, dynamic>? query,
   }) async {
     if (!can(permission)) {
