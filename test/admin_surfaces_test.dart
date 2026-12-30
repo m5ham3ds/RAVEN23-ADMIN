@@ -163,6 +163,15 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
       };
     }
 
+    if (method == 'DELETE' && path.startsWith('admin/devices/')) {
+      final deviceId = path.substring('admin/devices/'.length);
+      devices.removeWhere((item) => item['device_id']?.toString() == deviceId);
+      return {
+        'success': true,
+        'data': {'device_id': deviceId, 'deleted_device_records': 1},
+      };
+    }
+
     if (method == 'POST' && path.startsWith('admin/devices/')) {
       final segments = path.split('/');
       final action = segments.last;
@@ -356,6 +365,7 @@ class _SurfaceHarness {
         'devices.read',
         'devices.block',
         'devices.restore',
+        'devices.delete',
       },
     );
     return _SurfaceHarness(controller, adapter, dio);
@@ -521,6 +531,29 @@ Future<void> _selectBottomDestination(
 
 void main() {
   testWidgets(
+    'Mobile bottom navigation replaces More with direct Runtime settings',
+    (tester) async {
+      final harness = await _SurfaceHarness.create();
+      addTearDown(harness.dispose);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await _mountAtPhoneWidth(tester, harness);
+
+      expect(find.text('المزيد'), findsNothing);
+      expect(find.text('إعدادات النظام'), findsOneWidget);
+      await _selectBottomDestination(tester, 'إعدادات النظام');
+      expect(find.text('التحكم الفعلي في النظام'), findsOneWidget);
+      expect(
+        harness.adapter.requests.any((request) =>
+            request.method == 'GET' &&
+            request.path == 'admin/runtime-config'),
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'Device list blocks a global installation and restores it',
     (tester) async {
       final harness = await _SurfaceHarness.create();
@@ -599,6 +632,66 @@ void main() {
         isTrue,
       );
       expect(find.byTooltip('حظر الجهاز'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Device deletion is confirmed, cancels safely, and removes the device',
+    (tester) async {
+      final harness = await _SurfaceHarness.create();
+      addTearDown(harness.dispose);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      const deviceId = 'd94b847a-155e-4f5e-b4d3-5b8dc82a3d85';
+      harness.adapter.devices.add({
+        'device_id': deviceId,
+        'device_name': 'HONOR X9c',
+        'platform': 'android',
+        'linked_accounts': 2,
+        'installation_count': 3,
+        'access_status': 'active',
+        'stable_identity_available': true,
+        'last_seen_at': '2026-12-29T21:00:00Z',
+      });
+      await _mountAtPhoneWidth(tester, harness);
+      await tester.tap(find.byTooltip('القائمة الجانبية'));
+      await _pumpFrames(tester);
+      await tester.tap(find.text('الأجهزة'));
+      await _pumpFrames(tester);
+
+      expect(find.byTooltip('حذف الجهاز'), findsOneWidget);
+      await tester.tap(find.byTooltip('حذف الجهاز'));
+      await _pumpFrames(tester);
+      expect(find.text('حذف الجهاز نهائياً؟'), findsOneWidget);
+      expect(find.textContaining('جميع معرّفات التثبيت'), findsOneWidget);
+      await tester.tap(find.text('إلغاء'));
+      await _pumpFrames(tester);
+      expect(
+        harness.adapter.requests.where((request) =>
+            request.method == 'DELETE' &&
+            request.path == 'admin/devices/$deviceId'),
+        isEmpty,
+      );
+      expect(harness.adapter.devices, hasLength(1));
+
+      await tester.tap(find.byTooltip('حذف الجهاز'));
+      await _pumpFrames(tester);
+      final confirm = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('حذف الجهاز'),
+      );
+      await tester.ensureVisible(confirm);
+      await tester.tap(confirm);
+      await _pumpFrames(tester);
+
+      expect(
+        harness.adapter.requests.where((request) =>
+            request.method == 'DELETE' &&
+            request.path == 'admin/devices/$deviceId'),
+        hasLength(1),
+      );
+      expect(harness.adapter.devices, isEmpty);
       expect(tester.takeException(), isNull);
     },
   );
@@ -846,11 +939,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await _mountAtPhoneWidth(tester, harness);
 
-      await tester.tap(find.byTooltip('القائمة الجانبية'));
-      await _pumpFrames(tester, frames: 8);
-      expect(find.text('إعدادات النظام'), findsOneWidget);
-      await tester.tap(find.text('إعدادات النظام'));
-      await _pumpFrames(tester);
+      await _selectBottomDestination(tester, 'إعدادات النظام');
 
       expect(find.text('التحكم الفعلي في النظام'), findsOneWidget);
       await tester.tap(find.byType(SwitchListTile));
