@@ -4328,6 +4328,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     final confirmed = await _showDialogAndWaitForTransition<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(adminText(dialogContext, 'حذف الجهاز نهائياً؟', 'Permanently delete this device?')),
         content: SizedBox(
           width: 440,
