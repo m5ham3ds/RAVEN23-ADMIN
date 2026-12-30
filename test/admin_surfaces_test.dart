@@ -1171,10 +1171,15 @@ void main() {
       await tester.tap(editBlocked);
       await _pumpFrames(tester, frames: 4);
       expect(find.text('تعديل الإصدار'), findsOneWidget);
-      await tester.enterText(_textFieldWithLabel('رقم الإصدار'), '1.0.1');
-      await tester.enterText(_textFieldWithLabel('رقم البناء'), '101');
+      final blockedFields = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      expect(blockedFields, findsNWidgets(6));
+      await tester.enterText(blockedFields.at(0), '1.0.1');
+      await tester.enterText(blockedFields.at(1), '101');
       await tester.enterText(
-        _textFieldWithLabel('رابط التنزيل HTTPS'),
+        blockedFields.at(4),
         'https://downloads.example.test/raven-1.0.1.apk',
       );
       final saveBlockedChanges = find.descendant(
