@@ -4348,8 +4348,8 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
               Text(
                 adminText(
                   dialogContext,
-                  'عدد معرّفات التثبيت المرتبطة: ${installationCount}',
-                  'Linked installation identifiers: ${installationCount}',
+                  'عدد معرّفات التثبيت المرتبطة: $installationCount',
+                  'Linked installation identifiers: $installationCount',
                 ),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
