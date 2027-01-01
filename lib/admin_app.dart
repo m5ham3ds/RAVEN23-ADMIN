@@ -389,63 +389,6 @@ class AdminAuthRepository {
     }
   }
 
-  Future<dynamic> loadSupportTicket(String ticketId) {
-    if (ticketId.trim().isEmpty) {
-      throw const AdminApiException('A valid support ticket is required.');
-    }
-    return loadResource(
-      'admin/support/tickets/$ticketId',
-      permission: 'support.tickets.read',
-    );
-  }
-
-  Future<void> replySupportTicket({
-    required String ticketId,
-    required String message,
-  }) async {
-    if (!can('support.tickets.reply')) {
-      throw const AdminApiException('Support ticket reply permission is required.');
-    }
-    if (ticketId.trim().isEmpty || message.trim().length < 2) {
-      throw const AdminApiException('A valid ticket and reply are required.');
-    }
-    final client = apiClient;
-    if (client == null) {
-      throw const AdminApiException('The administrator API is not configured.');
-    }
-    await client.postAdmin(
-      'admin/support/tickets/$ticketId/messages',
-      data: {'message': message.trim()},
-    );
-  }
-
-  Future<void> updateSupportTicketStatus({
-    required String ticketId,
-    required String status,
-  }) async {
-    if (!can('support.tickets.manage')) {
-      throw const AdminApiException('Support ticket management permission is required.');
-    }
-    const statuses = {
-      'open',
-      'in_progress',
-      'waiting_user',
-      'resolved',
-      'closed',
-    };
-    if (ticketId.trim().isEmpty || !statuses.contains(status)) {
-      throw const AdminApiException('A valid ticket status is required.');
-    }
-    final client = apiClient;
-    if (client == null) {
-      throw const AdminApiException('The administrator API is not configured.');
-    }
-    await client.patchAdmin(
-      'admin/support/tickets/$ticketId/status',
-      data: {'status': status},
-    );
-  }
-
   Future<void> logout() async {
     try {
       await _apiClient.postAdmin('admin/auth/logout');
@@ -1174,6 +1117,63 @@ class AdminAppController extends ChangeNotifier {
       throw const AdminApiException('The administrator API is not configured.');
     }
     return client.getAdmin(endpoint, queryParameters: query);
+  }
+
+  Future<dynamic> loadSupportTicket(String ticketId) {
+    if (ticketId.trim().isEmpty) {
+      throw const AdminApiException('A valid support ticket is required.');
+    }
+    return loadResource(
+      'admin/support/tickets/$ticketId',
+      permission: 'support.tickets.read',
+    );
+  }
+
+  Future<void> replySupportTicket({
+    required String ticketId,
+    required String message,
+  }) async {
+    if (!can('support.tickets.reply')) {
+      throw const AdminApiException('Support ticket reply permission is required.');
+    }
+    if (ticketId.trim().isEmpty || message.trim().length < 2) {
+      throw const AdminApiException('A valid ticket and reply are required.');
+    }
+    final client = apiClient;
+    if (client == null) {
+      throw const AdminApiException('The administrator API is not configured.');
+    }
+    await client.postAdmin(
+      'admin/support/tickets/$ticketId/messages',
+      data: {'message': message.trim()},
+    );
+  }
+
+  Future<void> updateSupportTicketStatus({
+    required String ticketId,
+    required String status,
+  }) async {
+    if (!can('support.tickets.manage')) {
+      throw const AdminApiException('Support ticket management permission is required.');
+    }
+    const statuses = {
+      'open',
+      'in_progress',
+      'waiting_user',
+      'resolved',
+      'closed',
+    };
+    if (ticketId.trim().isEmpty || !statuses.contains(status)) {
+      throw const AdminApiException('A valid ticket status is required.');
+    }
+    final client = apiClient;
+    if (client == null) {
+      throw const AdminApiException('The administrator API is not configured.');
+    }
+    await client.patchAdmin(
+      'admin/support/tickets/$ticketId/status',
+      data: {'status': status},
+    );
   }
 
   Future<void> logout() async {
@@ -6239,9 +6239,7 @@ class _AdminSupportTicketsPageState extends State<_AdminSupportTicketsPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                (ticket['reference']?.toString() ?? '') +
-                                    ' · ' +
-                                    (ticket['customer'] is Map ? ticket['customer']['email']?.toString() ?? '' : ''),
+                                ${ticket['reference'] ?? ''} · ${ticket['customer'] is Map ? ticket['customer']['email'] ?? '' : ''},
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -6421,7 +6419,7 @@ class _AdminSupportTicketDialogState extends State<_AdminSupportTicketDialog> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  (data['reference']?.toString() ?? '') + ' · ' + (data['subject']?.toString() ?? ''),
+                  ${data['reference'] ?? ''} · ${data['subject'] ?? ''},
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 6),
