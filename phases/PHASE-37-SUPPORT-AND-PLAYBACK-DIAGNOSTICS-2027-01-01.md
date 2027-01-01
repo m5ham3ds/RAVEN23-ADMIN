@@ -1,10 +1,10 @@
 # Phase37 — Support & Playback Diagnostics
 
-- **Status:** IN_PROGRESS — client consent/runtime and Backend ingest are implemented; ADMIN aggregate-only page and permission-gated widget tests have now been added. Final CI and cross-repository verification remain pending.
+- **Status:** ACCEPTED — client consent/runtime, Backend ingest/aggregate API and the permission-gated ADMIN aggregate page passed all latest CI gates. Production rollout remains a separate environment gate.
 - **Date:** 1 January 2027.
 - **Repositories:** RAVEN23-ADMIN, RAVEN23-BACKEND and RAVEN23.
 - **Previous accepted phase:** Phase36 Billing & Finance.
-- **Implementation status:** No Phase37 runtime code has been changed yet.
+- **Implementation status:** Dedicated aggregate-only ADMIN page, grantable permission and regression coverage are implemented on the accepted ADMIN source head below.
 
 ## Goal
 
@@ -96,9 +96,9 @@ Phase37 is opened as an audit/specification phase. No runtime telemetry is being
 
 ## ADMIN aggregate page implementation
 
-- Added a dedicated **Support & Playback Diagnostics** navigation destination keyed to \`support.playback.read\`. The destination is omitted for administrators without that grant and does not alter the mobile primary bottom-navigation set.
+- Added a dedicated **Support & Playback Diagnostics** navigation destination keyed to `support.playback.read`. The destination is omitted for administrators without that grant and does not alter the mobile primary bottom-navigation set.
 - Added the dedicated permission to the UI grantable-permissions list; the Backend's existing administrator permission catalog and route middleware already recognize/enforce it independently.
-- The screen reads only \`admin/support/playback/overview\` for a selected 7- or 30-day window. It renders the backend's report/account summary, start/playback/buffering/subtitle/decode counts, average startup/buffering times, and provider/failure/version/build/surface/platform aggregates.
+- The screen reads only `admin/support/playback/overview` for a selected 7- or 30-day window. It renders the backend's report/account summary, start/playback/buffering/subtitle/decode counts, average startup/buffering times, and provider/failure/version/build/surface/platform aggregates.
 - No raw event, account, device, title, TMDB, channel, URL, token, free-text or stack-trace view exists.
 - When the Backend marks a period as suppressed, the screen shows only the privacy notice and minimum threshold; summary metrics and grouped values remain hidden.
 - Tests cover an authorized aggregate response, a suppressed cohort, and a non-owner administrator lacking the dedicated permission (no navigation destination and no HTTP call).
@@ -106,11 +106,27 @@ Phase37 is opened as an audit/specification phase. No runtime telemetry is being
 
 ## ADMIN acceptance gate status
 
-- [x] Dedicated destination guarded by \`support.playback.read\`.
+- [x] Dedicated destination guarded by `support.playback.read`.
 - [x] Permission available in the ADMIN grant UI.
 - [x] Aggregate-only page; no event-level or user-level detail.
 - [x] Suppressed cohorts hide all counts and groups.
 - [x] Widget tests for authorized, suppressed and denied states added.
-- [ ] ADMIN Android Analyze, widget tests, ARM64/package/signature CI must pass on the implementation commit.
-- [ ] Backend and RAVEN23 CI on their latest fixes must pass.
-- [ ] Cross-repository HTTP acceptance and deployed migration/configuration evidence remain pending.
+- [x] ADMIN Android Analyze, unit/widget tests, ARM64 package/ABI validation, persistent signer verification and APK upload passed on the accepted implementation commit.
+- [x] Backend Docker/Neon, Auth, Pint and Security passed on the accepted Backend commit.
+- [x] RAVEN23 Android (35/35), focused consent/runtime tests, ABI/offline contract tests, ARM64 APK audit/upload and Laravel HTTP Integration passed on the accepted client commit.
+- [x] The v1 DTO, event enums, consent endpoints, allow-list, rate/size/time bounds and aggregate suppression are covered by companion client and Backend tests. ADMIN authorized/suppressed/denied widget tests passed.
+- [ ] Production rollout evidence remains separate: apply migration 000038, verify scheduler execution and hash-key configuration before allowing production reporting. CI does not prove physical-device playback or a live Render deployment.
+
+
+## Final CI acceptance — 1 January 2027
+
+- Accepted ADMIN source SHA: \`229e01ebd3a6f8404b35f768c5ab8a6c3bab348d\`.
+- ADMIN Android CI [#194](https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/53198057713): **29/29 steps passed**. This includes Flutter Analyze, unit/widget tests, release APK build, native library layout report, package/ABI validation, persistent CI keystore signer verification and APK upload.
+- Artifact: \`RAVEN23-ADMIN-arm64-v8a-apk\`, ID \`18425820180\`, archive size **10,596,277 bytes**.
+- The three new widget tests pass: authorized aggregate rendering, suppressed cohort hides all counts/groups, and no destination/request is available without \`support.playback.read\`.
+- The admin navigation change preserves existing destination ordering; playback diagnostics is placed after Audit Log and remains outside the primary mobile bottom-navigation items.
+- Companion RAVEN23 client and Backend CI gates also passed; their accepted SHAs and artifact identifiers are recorded in their Phase37 implementation records.
+
+## Operational boundary
+
+The ADMIN API remains aggregate-only and server-enforced. It does not expose event-level rows, account/device lookup or free-text tickets. A production rollout still requires migration 000038 and Backend scheduler/hash-key verification in the target environment. This CI run does not prove a live Render deployment or physical-device playback.

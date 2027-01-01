@@ -1,6 +1,6 @@
 # Phase37 initial audit — Support & Playback Diagnostics — 1 January 2027
 
-**Status:** IN_PROGRESS — source audit complete; no implementation changes yet.
+**Status:** ACCEPTED — this file records the historical audit; the dedicated aggregate page and its CI acceptance are documented below.
 
 ## Repositories inspected
 
@@ -37,6 +37,18 @@ See the companion specifications in each repository's `phases/` folder.
 
 ## ADMIN implementation follow-up
 
-The dedicated Support & Playback Diagnostics destination now calls only the Backend aggregate endpoint and is gated by \`support.playback.read\`. The permission has been added to the ADMIN grant list. The page supports the 7-day and 30-day windows, displays only server-returned aggregate metrics, hides all aggregate values for suppressed cohorts, and provides explicit loading/empty/error/refresh states. Widget tests cover authorized, suppressed and permission-denied cases.
+The dedicated Support & Playback Diagnostics destination now calls only the Backend aggregate endpoint and is gated by `support.playback.read`. The permission has been added to the ADMIN grant list. The page supports the 7-day and 30-day windows, displays only server-returned aggregate metrics, hides all aggregate values for suppressed cohorts, and provides explicit loading/empty/error/refresh states. Widget tests cover authorized, suppressed and permission-denied cases.
 
 This does not introduce support tickets, raw event browsing, account/device lookup or content-level diagnostics. CI and cross-repository acceptance remain open until the latest commits pass their required gates.
+
+
+## Final implementation and CI acceptance — 1 January 2027
+
+Accepted ADMIN source SHA: \`229e01ebd3a6f8404b35f768c5ab8a6c3bab348d\`.
+
+- ADMIN Android CI run #194 passed 29/29 steps.
+- ARM64 APK artifact \`18425820180\` (\`RAVEN23-ADMIN-arm64-v8a-apk\`, 10,596,277-byte archive).
+- Flutter Analyze, unit/widget tests, selected ABI build, package/ABI audit, persistent CI signing-key match and artifact upload passed.
+- The Support & Playback Diagnostics view is guarded by \`support.playback.read\`, requests only the aggregate API, supports 7/30 day filters, and hides all metric/group data when the Backend suppresses the cohort.
+- No raw event browser, account/device lookup, titles, channels, URLs, tokens, stack traces or ticket queue was added.
+- RAVEN23 and RAVEN23-BACKEND companion CI gates are accepted. Production migration/scheduler/hash-key deployment verification remains separate and pending.
