@@ -800,10 +800,10 @@ void main() {
       await tester.tap(find.text('صحة النظام'));
       await _pumpFrames(tester);
 
-      expect(find.byKey(const ValueKey('admin-system-health-page')), findsOneWidget);
+      final page = find.byKey(const ValueKey('admin-system-health-page'));
+      expect(page, findsOneWidget);
       expect(find.text('الحالة العامة'), findsOneWidget);
       expect(find.text('غير مقاس'), findsWidgets);
-      expect(find.text('معطل'), findsOneWidget);
       expect(
         harness.adapter.requests.where(
           (request) =>
@@ -824,6 +824,12 @@ void main() {
         ),
         hasLength(2),
       );
+
+      // The FCM card is below the initial phone viewport; scroll it into
+      // the lazy ListView before asserting its disabled status label.
+      await tester.drag(page, const Offset(0, -560));
+      await _pumpFrames(tester);
+      expect(find.text('معطل'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
