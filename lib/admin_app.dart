@@ -2718,6 +2718,14 @@ class _AdminPlaybackDiagnosticsPageState
       query: <String, dynamic>{'days': _days},
     );
     final root = _map(response);
+    if (root['success'] == false) {
+      final message = root['message']?.toString().trim();
+      throw AdminApiException(
+        message != null && message.isNotEmpty
+            ? message
+            : 'Playback diagnostics are unavailable.',
+      );
+    }
     final nested = _map(root['data']);
     return nested.isEmpty ? root : nested;
   }
