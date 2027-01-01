@@ -2377,7 +2377,9 @@ class _AdminSystemHealthPageState extends State<_AdminSystemHealthPage> {
 
   Future<void> _refresh() async {
     final request = _load();
-    setState(() => _future = request);
+    setState(() {
+      _future = request;
+    });
     try {
       await request;
     } catch (_) {
@@ -2427,9 +2429,13 @@ class _AdminSystemHealthPageState extends State<_AdminSystemHealthPage> {
         : adminText(context, pair.$1, pair.$2);
   }
 
-  String _metricValue(Object? value) {
+  String _metricValue(BuildContext context, Object? value) {
     if (value == null) return '—';
-    if (value is bool) return value ? 'Yes' : 'No';
+    if (value is bool) {
+      return value
+          ? adminText(context, 'نعم', 'Yes')
+          : adminText(context, 'لا', 'No');
+    }
     if (value is List) {
       return value.isEmpty ? '—' : value.map((item) => item.toString()).join(', ');
     }
@@ -2521,7 +2527,7 @@ class _AdminSystemHealthPageState extends State<_AdminSystemHealthPage> {
                       const SizedBox(width: 10),
                       Flexible(
                         child: Text(
-                          _metricValue(entry.value),
+                          _metricValue(context, entry.value),
                           textAlign: TextAlign.end,
                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                         ),
