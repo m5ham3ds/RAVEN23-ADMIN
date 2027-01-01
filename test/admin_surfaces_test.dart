@@ -37,6 +37,29 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
   final List<Map<String, dynamic>> releases = [];
   final List<Map<String, dynamic>> administrators = [];
   final List<Map<String, dynamic>> devices = [];
+  final List<Map<String, dynamic>> supportTickets = [
+    <String, dynamic>{
+      'id': '7c17e4c0-5c14-4a6f-9aa5-9a96c8f50001',
+      'reference': 'RV-8C8F5001',
+      'category': 'playback',
+      'subject': 'Playback keeps buffering',
+      'status': 'open',
+      'customer': <String, dynamic>{
+        'name': 'Sample User',
+        'email': 'sample.user@example.test',
+      },
+      'messages': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 'message-1',
+          'sender_type': 'user',
+          'sender_label': 'Sample User',
+          'body': 'The video stops after playback starts.',
+          'created_at': '2027-01-02T04:00:00Z',
+        },
+      ],
+      'can_reply': true,
+    },
+  ];
 
   bool playbackDiagnosticsFails = false;
   Map<String, dynamic> playbackDiagnostics = <String, dynamic>{
@@ -179,6 +202,57 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
   }
 
   dynamic _responseFor(String method, String path) {
+    if (method == 'GET' && path == 'admin/support/tickets') {
+      final items = supportTickets.map((ticket) {
+        final item = Map<String, dynamic>.from(ticket)..remove('messages');
+        return item;
+      }).toList(growable: false);
+      return {
+        'success': true,
+        'data': {
+          'items': items,
+          'pagination': {
+            'current_page': 1,
+            'last_page': 1,
+            'per_page': 25,
+            'total': items.length,
+          },
+        },
+      };
+    }
+    if (method == 'GET' && path.startsWith('admin/support/tickets/')) {
+      final id = path.substring('admin/support/tickets/'.length);
+      final ticket = supportTickets.where((item) => item['id'] == id).firstOrNull;
+      if (ticket != null) return {'success': true, 'data': ticket};
+    }
+    if (method == 'POST' && path.startsWith('admin/support/tickets/') && path.endsWith('/messages')) {
+      final segments = path.split('/');
+      final id = segments[segments.length - 2];
+      final ticket = supportTickets.where((item) => item['id'] == id).firstOrNull;
+      if (ticket != null) {
+        final body = requests.last.data is Map ? (requests.last.data as Map)['message']?.toString() ?? '' : '';
+        (ticket['messages'] as List<Map<String, dynamic>>).add({
+          'id': 'message-' + ((ticket['messages'] as List).length + 1).toString(),
+          'sender_type': 'admin',
+          'sender_label': 'RAVEN23 Support',
+          'body': body,
+          'created_at': '2027-01-02T04:01:00Z',
+        });
+        ticket['status'] = 'waiting_user';
+        return {'success': true, 'data': ticket};
+      }
+    }
+    if (method == 'PATCH' && path.startsWith('admin/support/tickets/') && path.endsWith('/status')) {
+      final segments = path.split('/');
+      final id = segments[segments.length - 2];
+      final ticket = supportTickets.where((item) => item['id'] == id).firstOrNull;
+      if (ticket != null) {
+        ticket['status'] = requests.last.data is Map
+            ? (requests.last.data as Map)['status']?.toString() ?? ticket['status']
+            : ticket['status'];
+        return {'success': true, 'data': ticket};
+      }
+    }
     if (method == 'GET' && path == 'admin/support/playback/overview') {
       if (playbackDiagnosticsFails) {
         return {
@@ -2004,5 +2078,101 @@ void main() {
     },
   );
 
+
+  testWidgets(
+    'Support tickets inbox loads a case and sends a permission-gated admin reply',
+    (tester) async {
+      final harness = await _SurfaceHarness.create();
+      addTearDown(harness.dispose);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      harness.controller.session = const AdminSession(
+        id: 'support-ticket-admin',
+        displayName: 'Support Ticket Admin',
+        email: 'support-ticket-admin@example.test',
+        role: 'administrator',
+        permissions: {
+          'dashboard.read',
+          'support.tickets.read',
+          'support.tickets.reply',
+          'support.tickets.manage',
+        },
+      );
+
+      await _mountAtPhoneWidth(tester, harness);
+      await tester.tap(find.byTooltip('القائمة الجانبية'));
+      await _pumpFrames(tester, frames: 6);
+      await tester.ensureVisible(find.text('تذاكر الدعم'));
+      await tester.tap(find.text('تذاكر الدعم'));
+      await _pumpFrames(tester);
+
+      expect(find.byKey(const ValueKey('admin-support-tickets-page')), findsOneWidget);
+      expect(find.text('Playback keeps buffering'), findsOneWidget);
+      expect(
+        harness.adapter.requests.any(
+          (request) => request.method == 'GET' && request.path == 'admin/support/tickets',
+        ),
+        isTrue,
+      );
+
+      await tester.tap(find.text('Playback keeps buffering'));
+      await _pumpFrames(tester);
+      expect(find.text('The video stops after playback starts.'), findsOneWidget);
+
+      await tester.enterText(
+        _textFieldWithLabel('اكتب رد الدعم'),
+        'Our support team is checking this playback report.',
+      );
+      await _pumpFrames(tester, frames: 2);
+      await tester.tap(find.text('إرسال الرد'));
+      await _pumpFrames(tester, frames: 8);
+
+      final replyRequest = harness.adapter.requests.lastWhere(
+        (request) =>
+            request.method == 'POST' &&
+            request.path.endsWith('/messages') &&
+            request.path.startsWith('admin/support/tickets/'),
+      );
+      expect(
+        (replyRequest.data as Map)['message'],
+        'Our support team is checking this playback report.',
+      );
+      expect(find.text('Our support team is checking this playback report.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Support tickets destination and API stay unavailable without the read permission',
+    (tester) async {
+      final harness = await _SurfaceHarness.create();
+      addTearDown(harness.dispose);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      harness.controller.session = const AdminSession(
+        id: 'basic-admin',
+        displayName: 'Basic Admin',
+        email: 'basic-admin@example.test',
+        role: 'administrator',
+        permissions: {'dashboard.read'},
+      );
+      await _mountAtPhoneWidth(tester, harness);
+      await tester.tap(find.byTooltip('القائمة الجانبية'));
+      await _pumpFrames(tester, frames: 6);
+      expect(find.text('تذاكر الدعم'), findsNothing);
+      await expectLater(
+        harness.controller.loadResource(
+          'admin/support/tickets',
+          permission: 'support.tickets.read',
+        ),
+        throwsA(isA<AdminApiException>()),
+      );
+      expect(
+        harness.adapter.requests.any((request) => request.path == 'admin/support/tickets'),
+        isFalse,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
 }

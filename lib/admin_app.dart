@@ -6488,6 +6488,7 @@ class _AdminSupportTicketDialogState extends State<_AdminSupportTicketDialog> {
                     minLines: 2,
                     maxLines: 4,
                     maxLength: 4000,
+                    onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(labelText: adminText(context, 'اكتب رد الدعم', 'Write a support reply')),
                   ),
                   Align(
