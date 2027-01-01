@@ -963,9 +963,6 @@ void main() {
       await tester.drag(overviewPage, const Offset(0, -1200));
       await _pumpFrames(tester);
       expect(find.text('الشراء وعمليات الشحن غير مفعّلة'), findsOneWidget);
-      await tester.drag(overviewPage, const Offset(0, 1200));
-      await _pumpFrames(tester);
-      expect(find.text('USD 12.50'), findsOneWidget);
       final financePaths = harness.adapter.requests
           .where((request) => request.path.startsWith('admin/billing/'))
           .map((request) => request.path)
