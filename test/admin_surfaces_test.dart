@@ -958,9 +958,14 @@ void main() {
       await tester.tap(find.text('المركز المالي'));
       await _pumpFrames(tester);
 
-      expect(find.byKey(const ValueKey('admin-billing-overview-tab')), findsOneWidget);
+      final overviewPage = find.byKey(const ValueKey('admin-billing-overview-tab'));
+      expect(overviewPage, findsOneWidget);
+      await tester.drag(overviewPage, const Offset(0, -1200));
+      await _pumpFrames(tester);
       expect(find.text('الشراء وعمليات الشحن غير مفعّلة'), findsOneWidget);
-      expect(find.text('1'), findsWidgets);
+      await tester.drag(overviewPage, const Offset(0, 1200));
+      await _pumpFrames(tester);
+      expect(find.text('USD 12.50'), findsOneWidget);
       final financePaths = harness.adapter.requests
           .where((request) => request.path.startsWith('admin/billing/'))
           .map((request) => request.path)
