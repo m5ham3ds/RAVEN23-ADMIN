@@ -1,6 +1,6 @@
 # Phase36 — Billing & Finance Admin Console
 
-- **Status:** IN_PROGRESS — ADMIN interface CI accepted; Backend finance API Docker acceptance pending.
+- **Status:** COMPLETE — ADMIN UI and Backend API accepted by all required CI gates.
 - **Date:** 1 January 2027.
 - **Repositories:** `m5ham3ds/RAVEN23-ADMIN`, `m5ham3ds/RAVEN23-BACKEND`.
 - **ADMIN implementation SHA:** `a8e7e04975e4e11eb8328f5f4e4ab963114020c4`.
@@ -52,14 +52,14 @@ The current Phase09 decision leaves commerce closed. There is no top-up/payment 
 - [x] Backend Auth regression — [#736](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53169182016).
 - [x] Backend Pint — [#858](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53169182057).
 - [x] Backend Security scan — [#860](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53169182048).
-- [ ] Backend Docker/SQLite/PostgreSQL/runtime/rollback/release-evidence gate — [#1114](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53169182009), pending final rollback rehearsal at report time.
+- [x] Backend Docker/SQLite/PostgreSQL/runtime/rollback/release-evidence gate — [#1114](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53169182009) — SUCCESS; SQLite 188/2,070, PostgreSQL 45/773 (two optional skips), finance feature tests, PostgreSQL 18 migration rehearsal, encrypted/full-schema backup restore, non-root readiness, isolated rollback traffic switch and trusted-main signed release evidence all passed.
 
 ## Known CI repair history
 
 The first ADMIN widget-test iterations exposed test-only assumptions about lazy list children, multiline text matching and horizontal tab visibility. The assertions and interactions were aligned with the actual rendered widgets; the exact latest ADMIN main commit passed the full Android CI #188.
 
-Backend Docker initially exposed three finance-test defects: raw SQL used the reserved SQLite/PostgreSQL alias `transaction` without quoting, and the entitlement projection test expected revision 4 even though applying the ledger event advances it to 5. The final Backend SHA quotes the alias in raw SQL and asserts the correct post-projection revision. Docker #1114 is the proof gate for this repair.
+Backend Docker initially exposed three finance-test defects: raw SQL used the reserved SQLite/PostgreSQL alias `transaction` without quoting, and the entitlement projection test expected revision 4 even though applying the ledger event advances it to 5. The final Backend SHA quotes the alias in raw SQL and asserts the correct post-projection revision. Docker #1114 passed on the corrected final Backend SHA; all four finance feature tests passed.
 
 ## Next
 
-Do not start Phase37 until Docker #1114 succeeds on the exact Backend SHA. If it fails, inspect the actual failing step, repair on `main`, and rerun all four Backend gates. After acceptance, close Phase36 and proceed to Phase37 Support & Playback Diagnostics.
+Phase36 is accepted. Proceed to Phase37 Support & Playback Diagnostics using the existing playback/source-health telemetry only; do not expose private stream URLs, tokens, search terms or credentials.

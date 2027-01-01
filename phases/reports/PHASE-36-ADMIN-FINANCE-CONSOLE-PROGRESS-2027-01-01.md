@@ -1,6 +1,6 @@
 # Phase36 progress report — Billing & Finance Admin Console — 1 January 2027
 
-- **Status:** PARTIAL / IN_PROGRESS — ADMIN UI accepted; Backend Docker validation pending.
+- **Status:** COMPLETE / CI-ACCEPTED — ADMIN UI and Backend API all gates passed.
 - **Started:** 2027-01-01.
 - **Branch:** `main` only.
 - **ADMIN SHA:** `a8e7e04975e4e11eb8328f5f4e4ab963114020c4`.
@@ -10,7 +10,7 @@
 
 ## 1. Executive result
 
-A protected read-only Billing & Finance UI and its five Backend GET resources are implemented. The ADMIN app has passed its full Android CI and artifact/signature checks. Backend Auth, Pint and Security workflows have passed on the finance API SHA; Backend Docker #1114 is still performing the final known-good release/traffic rollback rehearsal at report time. Phase36 must remain open until that Docker workflow reports success.
+A protected read-only Billing & Finance UI and its five Backend GET resources are implemented. The ADMIN app has passed its full Android CI and artifact/signature checks. Backend Docker #1114, Auth #736, Pint #858 and Security #860 all completed SUCCESS on the exact finance API SHA. The trusted-main job signed provenance and SBOM attestations for candidate and rollback images and signed the immutable release manifest.
 
 ## 2. Implemented
 
@@ -54,7 +54,7 @@ Top-ups, payment settlement, payment-provider selection, webhooks, refunds, coup
 | Backend Auth #736 | `1a347423...` | SUCCESS |
 | Backend Pint #858 | `1a347423...` | SUCCESS |
 | Backend Security #860 | `1a347423...` | SUCCESS — Gitleaks, filesystem and production-image scans. |
-| Backend Docker #1114 | `1a347423...` | IN_PROGRESS — SQLite/production image, PostgreSQL schema/integration, Neon synthetic migration and backup/restore, non-root readiness and security baseline succeeded; isolated rollback rehearsal is the remaining step. |
+| Backend Docker #1114 | `1a347423...` | SUCCESS — SQLite 188/2,070; PostgreSQL 45/773 (2 optional skips); rollback traffic switch, SLSA/SBOM and signed immutable manifest all passed. |
 
 Links:
 - [ADMIN Android CI #188](https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/53169625725)
@@ -82,6 +82,6 @@ Links:
 - [x] Backend authentication regression accepted.
 - [x] Backend Pint accepted.
 - [x] Backend security scan accepted.
-- [ ] Backend Docker, database integrations, rollback rehearsal and release evidence accepted.
+- [x] Backend Docker, database integrations, rollback rehearsal and release evidence accepted.
 
-**Phase36 remains IN_PROGRESS** until Docker #1114 succeeds on the exact Backend SHA. Then update this report and the Backend phase index to COMPLETE, and proceed to Phase37 Support & Playback Diagnostics.
+**Phase36 COMPLETE.** All required ADMIN and Backend CI gates passed on the recorded implementation SHAs. No production deployment or financial mutation was performed. Proceed to Phase37 Support & Playback Diagnostics.

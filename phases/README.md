@@ -17,14 +17,14 @@
 10. Validate formatting, analysis, focused tests, the selected single-ABI APK build, package/ABI identity, and CI before closing phases.
 
 
-## Current repository snapshot — 1 January 2027 (Phase36 in progress; ADMIN UI accepted)
+## Current repository snapshot — 1 January 2027 (Phase36 CI accepted)
 
 This section is authoritative for the current state. The original 25 December audit and earlier dated phase-status notes remain as historical evidence and are not the current implementation snapshot.
 
 | Repository | Current `main` | Verified implementation / CI |
 |---|---|---|
-| `m5ham3ds/RAVEN23-ADMIN` | `a8e7e04975e4e11eb8328f5f4e4ab963114020c4` — Phase36 Billing & Finance UI. | ADMIN Android CI #188 — **success**; format/analyze/unit tests, ARM64 APK, package/ABI/signature verification and artifact upload. Backend API acceptance remains gated by Docker #1114. |
-| `m5ham3ds/RAVEN23-BACKEND` | `1a34742360bb04821ff103e2a3a027a8553867a8` — Phase36 read-only Billing API. | Auth #736, Pint #858, Security #860 — **success**; Docker #1114 still running its release rollback rehearsal at this snapshot. |
+| `m5ham3ds/RAVEN23-ADMIN` | `a8e7e04975e4e11eb8328f5f4e4ab963114020c4` — Phase36 Billing & Finance UI. | ADMIN Android CI #188 — **success**; format/analyze/unit tests, ARM64 APK, package/ABI/signature verification and artifact upload. Backend Docker #1114, Auth #736, Pint #858 and Security #860 — **all success** on Backend `1a34742360bb04821ff103e2a3a027a8553867a8`. |
+| `m5ham3ds/RAVEN23-BACKEND` | `65af0bf54a1ffcac7039362c3c154bcd5cd9871c` — Phase36 API and acceptance reports. | Implementation SHA `1a34742360bb04821ff103e2a3a027a8553867a8`; Docker #1114, Auth #736, Pint #858, Security #860 — **all success**. |
 | `m5ham3ds/RAVEN23` | `c40a907e590efcbde6e5978e7ec782372ae9d5bd` (Phase80 report sync; implementation SHA `086afd960e50fdd86516d31065dba94fea476ff8`) | Android CI #694 and Laravel Integration #290 on implementation SHA — **success**; report-only head triggered #695 and #291, with #291 **success** and #695 in progress at this snapshot. |
 
 ### Verified current contracts
@@ -47,10 +47,10 @@ This section is authoritative for the current state. The original 25 December au
 - ADMIN CI #179 exposed a refresh callback returning a Future from `setState`; the callback now uses a synchronous block closure. ADMIN CI #180 passed.
 - Backend Pint #849/#850 flagged fully-qualified exception references. They were normalized to imported symbols; Pint #851/#852 passed and Docker #1108 reran Pint successfully.
 
-### Phase36 — Billing & Finance (partial acceptance; Backend Docker gate pending)
+### Phase36 — Billing & Finance (COMPLETE / CI-ACCEPTED)
 
 - ADMIN UI implementation is on `a8e7e04975e4e11eb8328f5f4e4ab963114020c4`; [ADMIN Android CI #188](https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/53169625725) passed, including the focused widget test, unit suite, ARM64 APK, package/ABI checks, signer verification and artifact upload.
-- Backend read-only finance API is on `1a34742360bb04821ff103e2a3a027a8553867a8`. The separate Auth #736, Pint #858 and Security #860 workflows passed. Docker #1114 has passed SQLite/production-image construction, PostgreSQL migration/auth/media-sync, Neon synthetic migration/backup/restore and non-root readiness checks; the final rollback rehearsal is still running.
+- Backend read-only finance API is on `1a34742360bb04821ff103e2a3a027a8553867a8`. Docker #1114, Auth #736, Pint #858 and Security #860 all finished **SUCCESS** on the exact same Backend SHA. Docker also passed SQLite (188/2,070), PostgreSQL (45/773; two optional skips), Neon PostgreSQL 18 migration rehearsal, synthetic backup/restore, non-root runtime, isolated rollback traffic switch, SLSA/SBOM attestations and signed immutable release manifest.
 - Finance permissions are non-inheriting: `dashboard.read` alone cannot access the finance routes. The backend tests cover the dedicated capability and redaction of ledger internals.
 - CI failures #184–#187 were traced to UI-test assumptions (lazy offscreen list items, text embedded in a multiline widget, and targeting an offscreen tab). The test now scrolls to the notice, asserts the standalone wallet title and uses a Tab-specific finder with `ensureVisible`; #188 passed.
 - Payment-provider selection, top-up endpoints, settlement, coupons, refunds and automatic wallet renewal remain out of scope under the current Phase09/D-050/D-051 decisions. No balance-adjustment action was added.
@@ -70,7 +70,7 @@ See [Phase36 scope](PHASE-36-BILLING-AND-FINANCE-ADMIN-CONSOLE-2027-01-01.md) an
 | 33 | CI accepted | FCM campaign composer; production Push remains disabled pending owner configuration and physical receipt checks. |
 | 34 | CI accepted | Direct System settings navigation and confirmed device deletion; ADMIN CI #175. |
 | 35 | **CI accepted** | System Health API/dashboard, dedicated permission and honest unmeasured states; ADMIN CI #180 and Backend Docker/Auth/Pint/Security all passed. |
-| 36 | **IN_PROGRESS** | Read-only finance overview, wallets, transactions and Plus UI/API are implemented. ADMIN CI #188 passed; Backend Docker #1114 is the remaining acceptance gate. Top-ups/payments/coupons remain disabled by decision. |
+| 36 | **COMPLETE / CI-ACCEPTED** | Read-only finance UI/API accepted. ADMIN #188; Backend Docker #1114, Auth #736, Pint #858 and Security #860 all green. Top-ups/payments/coupons/refunds/auto-renewal remain unavailable under Phase09/D-050/D-051. |
 
 ### Latest acceptance links
 
@@ -83,7 +83,7 @@ See [Phase36 scope](PHASE-36-BILLING-AND-FINANCE-ADMIN-CONSOLE-2027-01-01.md) an
 - [RAVEN23 Android APK #693 — analyzer failure](https://github.com/m5ham3ds/RAVEN23/actions/runs/53158987855)
 - [RAVEN23 Laravel HTTP Integration #289](https://github.com/m5ham3ds/RAVEN23/actions/runs/53158987697)
 - [ADMIN Android CI #188 — Phase36 UI accepted](https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/53169625725)
-- [Backend Docker Validation #1114 — Phase36 API acceptance pending](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53169182009)
+- [Backend Docker Validation #1114 — Phase36 API accepted](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53169182009)
 - [Backend Authentication Regression #736](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53169182016)
 - [Backend Pint #858](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53169182057)
 - [Backend Security Scan #860](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53169182048)
