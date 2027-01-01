@@ -389,6 +389,63 @@ class AdminAuthRepository {
     }
   }
 
+  Future<dynamic> loadSupportTicket(String ticketId) {
+    if (ticketId.trim().isEmpty) {
+      throw const AdminApiException('A valid support ticket is required.');
+    }
+    return loadResource(
+      'admin/support/tickets/$ticketId',
+      permission: 'support.tickets.read',
+    );
+  }
+
+  Future<void> replySupportTicket({
+    required String ticketId,
+    required String message,
+  }) async {
+    if (!can('support.tickets.reply')) {
+      throw const AdminApiException('Support ticket reply permission is required.');
+    }
+    if (ticketId.trim().isEmpty || message.trim().length < 2) {
+      throw const AdminApiException('A valid ticket and reply are required.');
+    }
+    final client = apiClient;
+    if (client == null) {
+      throw const AdminApiException('The administrator API is not configured.');
+    }
+    await client.postAdmin(
+      'admin/support/tickets/$ticketId/messages',
+      data: {'message': message.trim()},
+    );
+  }
+
+  Future<void> updateSupportTicketStatus({
+    required String ticketId,
+    required String status,
+  }) async {
+    if (!can('support.tickets.manage')) {
+      throw const AdminApiException('Support ticket management permission is required.');
+    }
+    const statuses = {
+      'open',
+      'in_progress',
+      'waiting_user',
+      'resolved',
+      'closed',
+    };
+    if (ticketId.trim().isEmpty || !statuses.contains(status)) {
+      throw const AdminApiException('A valid ticket status is required.');
+    }
+    final client = apiClient;
+    if (client == null) {
+      throw const AdminApiException('The administrator API is not configured.');
+    }
+    await client.patchAdmin(
+      'admin/support/tickets/$ticketId/status',
+      data: {'status': status},
+    );
+  }
+
   Future<void> logout() async {
     try {
       await _apiClient.postAdmin('admin/auth/logout');
@@ -914,6 +971,9 @@ class AdminAppController extends ChangeNotifier {
       'admins.invite', 'admins.update_permissions', 'admins.revoke',
       'audit.read', 'system.health.read', 'billing.read',
       'support.playback.read',
+      'support.tickets.read',
+      'support.tickets.reply',
+      'support.tickets.manage',
     };
     final selected = permissions.toSet();
     if (membershipId.trim().isEmpty || selected.isEmpty ||
@@ -1761,6 +1821,13 @@ class _AdminShellState extends State<_AdminShell> {
       icon: Icons.history,
     ),
     _AdminDestination(
+      titleAr: 'تذاكر الدعم',
+      titleEn: 'Support tickets',
+      endpoint: 'admin/support/tickets',
+      permission: 'support.tickets.read',
+      icon: Icons.support_agent_outlined,
+    ),
+    _AdminDestination(
       titleAr: 'تشخيص التشغيل',
       titleEn: 'Playback diagnostics',
       endpoint: 'admin/support/playback/overview',
@@ -1936,7 +2003,9 @@ class _AdminShellState extends State<_AdminShell> {
                         ? _AdminBillingPage(controller: state)
                         : selected.endpoint == 'admin/support/playback/overview'
                             ? _AdminPlaybackDiagnosticsPage(controller: state)
-                            : _AdminResourcePage(
+                            : selected.endpoint == 'admin/support/tickets'
+                                ? _AdminSupportTicketsPage(controller: state)
+                                : _AdminResourcePage(
                     key: ValueKey(selected.endpoint),
                     title: _label(context, selected),
                     endpoint: selected.endpoint,
@@ -3726,6 +3795,9 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     'system.health.read',
     'billing.read',
     'support.playback.read',
+    'support.tickets.read',
+    'support.tickets.reply',
+    'support.tickets.manage',
   ];
 
   @override
@@ -5951,6 +6023,493 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
   }
 }
 
+
+class _AdminSupportTicketsPage extends StatefulWidget {
+  const _AdminSupportTicketsPage({required this.controller});
+
+  final AdminAppController controller;
+
+  @override
+  State<_AdminSupportTicketsPage> createState() => _AdminSupportTicketsPageState();
+}
+
+class _AdminSupportTicketsPageState extends State<_AdminSupportTicketsPage> {
+  late Future<dynamic> _future;
+  final TextEditingController _searchController = TextEditingController();
+  String _status = 'all';
+  String _category = 'all';
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<dynamic> _load() => widget.controller.loadResource(
+        'admin/support/tickets',
+        permission: 'support.tickets.read',
+        query: <String, dynamic>{
+          if (_status != 'all') 'status': _status,
+          if (_category != 'all') 'category': _category,
+          if (_searchController.text.trim().isNotEmpty) 'q': _searchController.text.trim(),
+          'per_page': 25,
+        },
+      );
+
+  Future<void> _refresh() async {
+    final request = _load();
+    setState(() => _future = request);
+    try {
+      await request;
+    } catch (_) {
+      // The FutureBuilder presents the current error.
+    }
+  }
+
+  Map<String, dynamic> _map(Object? value) => value is Map
+      ? Map<String, dynamic>.from(value)
+      : <String, dynamic>{};
+
+  String _statusLabel(BuildContext context, String status) => switch (status) {
+        'open' => adminText(context, 'مفتوحة', 'Open'),
+        'in_progress' => adminText(context, 'قيد المعالجة', 'In progress'),
+        'waiting_user' => adminText(context, 'بانتظار المستخدم', 'Waiting for user'),
+        'resolved' => adminText(context, 'تم الحل', 'Resolved'),
+        'closed' => adminText(context, 'مغلقة', 'Closed'),
+        _ => status,
+      };
+
+  String _categoryLabel(BuildContext context, String category) => switch (category) {
+        'account' => adminText(context, 'الحساب', 'Account'),
+        'billing' => adminText(context, 'الفوترة', 'Billing'),
+        'playback' => adminText(context, 'التشغيل', 'Playback'),
+        'downloads' => adminText(context, 'التنزيلات', 'Downloads'),
+        'subtitles' => adminText(context, 'الترجمة', 'Subtitles'),
+        _ => adminText(context, 'أخرى', 'Other'),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      color: _accent,
+      child: ListView(
+        key: const ValueKey('admin-support-tickets-page'),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 22, 16, 32),
+        children: [
+          Text(
+            adminText(context, 'تذاكر الدعم', 'Support tickets'),
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            adminText(
+              context,
+              'طلبات مساعدة أرسلها المستخدمون بأنفسهم. لا تُرفق بيانات التشخيص تلقائياً.',
+              'Support requests deliberately submitted by users. Playback diagnostics are never attached automatically.',
+            ),
+            style: const TextStyle(color: _muted),
+          ),
+          const SizedBox(height: 18),
+          TextField(
+            controller: _searchController,
+            onSubmitted: (_) => _refresh(),
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search),
+              hintText: adminText(context, 'ابحث بالموضوع أو الحساب', 'Search subject or account'),
+              suffixIcon: IconButton(
+                tooltip: adminText(context, 'بحث', 'Search'),
+                onPressed: _refresh,
+                icon: const Icon(Icons.arrow_forward),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(adminText(context, 'الحالة', 'Status'), style: const TextStyle(color: _muted, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              for (final value in const ['all', 'open', 'in_progress', 'waiting_user', 'resolved', 'closed'])
+                ChoiceChip(
+                  label: Text(value == 'all' ? adminText(context, 'الكل', 'All') : _statusLabel(context, value)),
+                  selected: _status == value,
+                  onSelected: (_) {
+                    setState(() {
+                      _status = value;
+                      _future = _load();
+                    });
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: _category,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: adminText(context, 'التصنيف', 'Category')),
+            items: [
+              DropdownMenuItem(value: 'all', child: Text(adminText(context, 'كل التصنيفات', 'All categories'))),
+              for (final value in const ['account', 'billing', 'playback', 'downloads', 'subtitles', 'other'])
+                DropdownMenuItem(value: value, child: Text(_categoryLabel(context, value))),
+            ],
+            onChanged: (value) {
+              if (value == null) return;
+              setState(() {
+                _category = value;
+                _future = _load();
+              });
+            },
+          ),
+          const SizedBox(height: 18),
+          FutureBuilder<dynamic>(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Padding(
+                  padding: EdgeInsets.all(36),
+                  child: Center(child: CircularProgressIndicator(color: _accent)),
+                );
+              }
+              if (snapshot.hasError) {
+                return Column(
+                  children: [
+                    _EmptyState(
+                      icon: Icons.cloud_off_outlined,
+                      title: adminText(context, 'تعذر تحميل التذاكر', 'Could not load tickets'),
+                      detail: snapshot.error.toString(),
+                    ),
+                    TextButton(onPressed: _refresh, child: Text(adminText(context, 'إعادة المحاولة', 'Retry'))),
+                  ],
+                );
+              }
+              final root = _map(snapshot.data);
+              if (root['success'] == false) {
+                return _EmptyState(
+                  icon: Icons.lock_outline,
+                  title: adminText(context, 'تعذر الوصول', 'Access denied'),
+                  detail: root['message']?.toString() ?? '',
+                );
+              }
+              final data = _map(root['data']);
+              final rawItems = data['items'];
+              final items = rawItems is List
+                  ? rawItems.whereType<Map>().map(_map).toList(growable: false)
+                  : <Map<String, dynamic>>[];
+              if (items.isEmpty) {
+                return _EmptyState(
+                  icon: Icons.inbox_outlined,
+                  title: adminText(context, 'لا توجد تذاكر', 'No support tickets'),
+                  detail: adminText(
+                    context,
+                    'ستظهر هنا الطلبات التي يرسلها المستخدمون عند توفرها.',
+                    'User-submitted requests will appear here when available.',
+                  ),
+                );
+              }
+              return Column(
+                children: [
+                  for (final ticket in items)
+                    Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        key: ValueKey('support-ticket-' + (ticket['id']?.toString() ?? '')),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        leading: const CircleAvatar(
+                          backgroundColor: Color(0x22FF0000),
+                          child: Icon(Icons.support_agent_outlined, color: _accent),
+                        ),
+                        title: Text(
+                          ticket['subject']?.toString() ?? '',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 7),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                (ticket['reference']?.toString() ?? '') +
+                                    ' · ' +
+                                    (ticket['customer'] is Map ? ticket['customer']['email']?.toString() ?? '' : ''),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 5),
+                              Wrap(
+                                spacing: 7,
+                                runSpacing: 4,
+                                children: [
+                                  _Notice(text: _statusLabel(context, ticket['status']?.toString() ?? '')),
+                                  _Notice(text: _categoryLabel(context, ticket['category']?.toString() ?? '')),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        trailing: const Icon(Icons.chevron_right, color: _muted),
+                        onTap: () async {
+                          final id = ticket['id']?.toString() ?? '';
+                          if (id.isEmpty) return;
+                          await showDialog<void>(
+                            context: context,
+                            builder: (_) => _AdminSupportTicketDialog(controller: widget.controller, ticketId: id),
+                          );
+                          if (mounted) await _refresh();
+                        },
+                      ),
+                    ),
+                  if (data['pagination'] is Map)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        adminText(context, 'إجمالي التذاكر: ', 'Total tickets: ') +
+                            (data['pagination']['total']?.toString() ?? '0'),
+                        style: const TextStyle(color: _muted),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AdminSupportTicketDialog extends StatefulWidget {
+  const _AdminSupportTicketDialog({required this.controller, required this.ticketId});
+
+  final AdminAppController controller;
+  final String ticketId;
+
+  @override
+  State<_AdminSupportTicketDialog> createState() => _AdminSupportTicketDialogState();
+}
+
+class _AdminSupportTicketDialogState extends State<_AdminSupportTicketDialog> {
+  late Future<dynamic> _future;
+  final TextEditingController _message = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  @override
+  void dispose() {
+    _message.dispose();
+    super.dispose();
+  }
+
+  Map<String, dynamic> _map(Object? value) => value is Map
+      ? Map<String, dynamic>.from(value)
+      : <String, dynamic>{};
+
+  Future<dynamic> _load() => widget.controller.loadSupportTicket(widget.ticketId);
+
+  Future<void> _reload() async {
+    final request = _load();
+    setState(() => _future = request);
+    try {
+      await request;
+    } catch (_) {
+      // The dialog renders the current API error.
+    }
+  }
+
+  Future<void> _reply() async {
+    final text = _message.text.trim();
+    if (text.length < 2 || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.controller.replySupportTicket(ticketId: widget.ticketId, message: text);
+      _message.clear();
+      await _reload();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _changeStatus(String status) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.controller.updateSupportTicketStatus(ticketId: widget.ticketId, status: status);
+      await _reload();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  List<String> _validTransitions(String status) => switch (status) {
+        'open' => ['in_progress', 'waiting_user', 'resolved', 'closed'],
+        'in_progress' => ['waiting_user', 'resolved', 'closed'],
+        'waiting_user' => ['in_progress', 'resolved', 'closed'],
+        'resolved' => ['in_progress', 'closed'],
+        _ => <String>[],
+      };
+
+  String _statusLabel(BuildContext context, String value) => switch (value) {
+        'open' => adminText(context, 'مفتوحة', 'Open'),
+        'in_progress' => adminText(context, 'قيد المعالجة', 'In progress'),
+        'waiting_user' => adminText(context, 'بانتظار المستخدم', 'Waiting for user'),
+        'resolved' => adminText(context, 'تم الحل', 'Resolved'),
+        'closed' => adminText(context, 'مغلقة', 'Closed'),
+        _ => value,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final canReply = widget.controller.can('support.tickets.reply');
+    final canManage = widget.controller.can('support.tickets.manage');
+    return AlertDialog(
+      title: Text(adminText(context, 'تفاصيل تذكرة الدعم', 'Support ticket details')),
+      content: SizedBox(
+        width: 640,
+        height: 520,
+        child: FutureBuilder<dynamic>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator(color: _accent));
+            }
+            if (snapshot.hasError) {
+              return Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(snapshot.error.toString()),
+                    const SizedBox(height: 12),
+                    TextButton(onPressed: _reload, child: Text(adminText(context, 'إعادة المحاولة', 'Retry'))),
+                  ],
+                ),
+              );
+            }
+            final root = _map(snapshot.data);
+            if (root['success'] == false) {
+              return Center(child: Text(root['message']?.toString() ?? 'Ticket unavailable'));
+            }
+            final data = _map(root['data']);
+            final rawMessages = data['messages'];
+            final messages = rawMessages is List
+                ? rawMessages.whereType<Map>().map(_map).toList(growable: false)
+                : <Map<String, dynamic>>[];
+            final status = data['status']?.toString() ?? 'open';
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  (data['reference']?.toString() ?? '') + ' · ' + (data['subject']?.toString() ?? ''),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                if (data['customer'] is Map)
+                  Text(
+                    (data['customer']['name']?.toString() ?? '') + ' · ' + (data['customer']['email']?.toString() ?? ''),
+                    style: const TextStyle(color: _muted),
+                  ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(child: Text(_statusLabel(context, status))),
+                    if (canManage && _validTransitions(status).isNotEmpty)
+                      DropdownButton<String>(
+                        value: null,
+                        hint: Text(adminText(context, 'تغيير الحالة', 'Change status')),
+                        items: [
+                          for (final option in _validTransitions(status))
+                            DropdownMenuItem(value: option, child: Text(_statusLabel(context, option))),
+                        ],
+                        onChanged: _busy ? null : (value) {
+                          if (value != null) _changeStatus(value);
+                        },
+                      ),
+                  ],
+                ),
+                const Divider(),
+                Expanded(
+                  child: messages.isEmpty
+                      ? Center(child: Text(adminText(context, 'لا توجد رسائل', 'No messages')))
+                      : ListView.separated(
+                          itemCount: messages.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 8),
+                          itemBuilder: (context, index) {
+                            final message = messages[index];
+                            final isAdmin = message['sender_type'] == 'admin';
+                            return Align(
+                              alignment: isAdmin ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                              child: Container(
+                                constraints: const BoxConstraints(maxWidth: 520),
+                                padding: const EdgeInsets.all(11),
+                                decoration: BoxDecoration(
+                                  color: isAdmin ? const Color(0x22FF0000) : _surface,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: _outline),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(message['sender_label']?.toString() ?? '', style: const TextStyle(color: _muted, fontSize: 11)),
+                                    const SizedBox(height: 5),
+                                    SelectableText(message['body']?.toString() ?? ''),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+                if (canReply && data['can_reply'] == true) ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _message,
+                    minLines: 2,
+                    maxLines: 4,
+                    maxLength: 4000,
+                    decoration: InputDecoration(labelText: adminText(context, 'اكتب رد الدعم', 'Write a support reply')),
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: FilledButton.icon(
+                      onPressed: _busy || _message.text.trim().length < 2 ? null : _reply,
+                      icon: const Icon(Icons.send),
+                      label: Text(adminText(context, 'إرسال الرد', 'Send reply')),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(adminText(context, 'إغلاق', 'Close'))),
+      ],
+    );
+  }
+}
 
 class _AnnouncementComposer extends StatefulWidget {
   const _AnnouncementComposer({
