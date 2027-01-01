@@ -23,7 +23,7 @@ This section is authoritative for the current state. The original 25 December au
 
 | Repository | Current `main` | Verified implementation / CI |
 |---|---|---|
-| `m5ham3ds/RAVEN23-ADMIN` | Docs head `873928392f97ed23c75edd0b9b585d9f46221380`; code head `96ed150e52cfe3a3eed264c30307f9b1b80186a5` | Android CI #180 — **success** on the code head, including format/analyze/tests, ARM64 APK, package/ABI/signature checks and artifact upload. Phase35 documentation was synchronized after that run. |
+| `m5ham3ds/RAVEN23-ADMIN` | Phase35 code acceptance SHA `96ed150e52cfe3a3eed264c30307f9b1b80186a5`; phase documentation and README are synchronized on current `main`. | Android CI #180 and documentation-sync CI #182 — **success**, including format/analyze/tests, ARM64 APK, package/ABI/signature checks and artifact upload. |
 | `m5ham3ds/RAVEN23-BACKEND` | `a418fb17f7f1d236706b4e747ec80aee66e652c8` (phase-doc sync) | Phase35 code SHA `496a00f62105bfe18784602584495f402b7b3ea7`; Docker #1108, Auth #730, Pint #852 and Security #854 — **success**. |
 | `m5ham3ds/RAVEN23` | `dae3bb3b3c66d6bea575954e7b3a68496a95d723` | Laravel HTTP Integration #289 — **success**; Android APK #693 — **failed at Flutter analyze** before tests/build. Main app remained read-only during this work. |
 
