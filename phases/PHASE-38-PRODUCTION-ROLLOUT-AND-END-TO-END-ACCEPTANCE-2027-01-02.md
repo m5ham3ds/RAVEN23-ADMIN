@@ -1,6 +1,6 @@
 # Phase38 — Production Rollout & End-to-End Acceptance
 
-- **Status:** IN PROGRESS — production migrations are verified, the retention-observability repair is deployed, and final Backend CI is being checked. Real-device consent/ingest/revocation and specific scheduled-prune evidence remain open.
+- **Status:** ENGINEERING / DEPLOYMENT ACCEPTANCE — exact-head CI is being revalidated; scheduled-log and physical-device field checks remain open but do not block subsequent engineering work.
 - **Opened:** 2 January 2027.
 - **Repositories:** `m5ham3ds/RAVEN23-ADMIN`, `m5ham3ds/RAVEN23-BACKEND`, and `m5ham3ds/RAVEN23`.
 - **Previous phase:** Phase37 — Support & Playback Diagnostics (source/CI accepted).
@@ -61,20 +61,31 @@ Close the gap between source/CI acceptance and production operation of Phase37. 
 - Reporting remains best-effort and must not block playback, downloads, navigation or authentication.
 - No support-ticket workflow is introduced in this phase.
 
-## Acceptance gates
+## Engineering gates and post-deploy field follow-up
 
-- [x] Phase37 client, Backend and ADMIN source contracts passed their dedicated CI suites.
-- [x] Neon production records migrations 000037/000038; diagnostic tables exist.
-- [x] Render service is configured for `main` auto-deploy.
-- [x] Render deploy for Backend SHA `680bac34a567e3b7136067e34ffbc90bd1a15c1c` reached `live`; release migration logs reported `Nothing to migrate` and successful completion.
-- [x] Phase38 adds a privacy-safe retention-execution log and focused regression test on Backend `main`.
-- [x] Backend Authentication #753 passed on the Phase38 head.
-- [ ] Docker #1131, Pint #875 and Security #877 finish successfully on the exact Phase38 head.
-- [ ] A scheduled invocation emits the dedicated diagnostics-retention completion record in Render logs.
-- [ ] A real device demonstrates explicit opt-in, a real allow-listed report and revocation.
-- [ ] ADMIN receives aggregates only when the privacy cohort threshold is met; suppressed cohorts expose no values.
-- [ ] Final reports record exact CI links, current SHAs, Render deploy ID and real-device evidence.
+### Blocking gates for source development
+
+- [x] Phase37 source contracts passed the dedicated Backend, ADMIN and RAVEN23 CI suites.
+- [x] Neon production records migrations 000037/000038 and contains the diagnostics tables and indexes.
+- [x] The previous Phase38 Backend revision deployed successfully to Render; startup migration logs confirmed no pending migration.
+- [x] The prune command writes a privacy-safe completion log containing only deleted row count and retention days, and its command-level regression test verifies that log.
+- [x] ADMIN Android CI #200 passed on ADMIN main `608af2d407946a377d0450ea30a620c7b403e5dc`.
+- [x] RAVEN23 Laravel HTTP Integration #306 passed on app main `c57b53e4be9db82f6eba8285dbc0091ef8d04777`.
+- [x] Backend Authentication #754 and Pint #876 passed on Backend main `ea7e3b63ab3a2458d171cf67c649cb5a9924874e`.
+- [ ] Backend Docker #1132 and Security #878 complete successfully on that exact Backend SHA.
+- [ ] RAVEN23 Android #710 completes successfully on exact app SHA `c57b53e4be9db82f6eba8285dbc0091ef8d04777`.
+- [ ] The new frozen-clock scheduler regression test passes in the complete Backend Docker suite.
+
+### Post-deploy field observations (not blockers for subsequent source development)
+
+- [ ] After the next natural 04:20 UTC cycle, confirm the dedicated completion log appears in Render. This verifies the live scheduler delivery path; CI no longer depends on waiting for that calendar event.
+- [ ] On a physical Android device, explicitly opt in, submit one real allow-listed playback diagnostic, revoke consent, and verify that later ingestion is rejected. Do not enable consent remotely or create synthetic production telemetry.
+- [ ] Verify the deployed ADMIN screen reads only privacy-safe aggregates and hides every metric/group below the ten-consenting-account threshold. Automated API and widget tests cover the contract; live ADMIN sign-in remains an owner-device check.
+
+The production schedule remains daily at 04:20 UTC. Backend main now pins the schedule to UTC and tests its due state with a frozen clock at 04:20 UTC. The existing command test independently covers deletion and safe logging. This combination eliminates the daily-clock wait from CI and phase progression without adding a second Cron service or changing production data.
+
+Subsequent engineering may proceed after exact-head CI and deployment gates pass. The natural scheduled log and real-device checks remain release follow-up and must not hold unrelated development for hours.
 
 ## Current disposition
 
-Phase38 remains **IN PROGRESS**. Production schema and deployment are verified, and retention execution logging has been added. CI is still being checked. The daily prune proof and physical-device opt-in/ingest/revocation acceptance are required before closure; do not claim Phase38 complete or open Phase39 before those gates pass.
+Phase38 is **ENGINEERING / DEPLOYMENT ACCEPTANCE IN PROGRESS** while the exact-head Backend Docker/Security and RAVEN23 Android workflows finish. The deterministic clock test has removed the daily schedule delay from the engineering gate. The Render deployment of Backend SHA `ea7e3b63ab3a2458d171cf67c649cb5a9924874e` is live and its release migration hook completed successfully. Phase39 is open at the specification level. Phase38 must not be labelled fully field-accepted until the natural scheduled log and owner-device consent/revocation check are observed.

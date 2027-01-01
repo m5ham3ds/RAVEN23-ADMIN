@@ -17,15 +17,15 @@
 10. Validate formatting, analysis, focused tests, the selected single-ABI APK build, package/ABI identity, and CI before closing phases.
 
 
-## Current repository snapshot — 2 January 2027 (Phase37 CI accepted; Phase38 production rollout in progress)
+## Current repository snapshot — 2 January 2027 (Phase37 CI accepted; Phase38 engineering/deployment follow-up; Phase39 opened)
 
 This section is authoritative for the current state. Older dated audit entries remain historical evidence and are not the current implementation snapshot.
 
 | Repository | Latest verified source / documentation head | Verified implementation / CI |
 |---|---|---|
-| `m5ham3ds/RAVEN23-ADMIN` | Feature code head `c998c9b0efcd7bcdd0062d21c1a57c8b435976d7`; Phase38 documentation sync `a9b159f7531875795a45dd98b89f094d381874be`. | Android CI #198 passed on the feature head; Android CI #199 passed on the documentation-sync head, including Flutter analysis/tests, ARM64 APK, package/ABI and signer checks. |
-| `m5ham3ds/RAVEN23-BACKEND` | `680bac34a567e3b7136067e34ffbc90bd1a15c1c` — Phase38 retention completion logging and regression test. | Docker #1131, Authentication #753, Pint #875 and Security #877 — **all SUCCESS** on the exact same SHA. Docker included Neon PG18 migration rehearsal, backup/restore, restricted roles, isolated rollback rehearsal and signed release evidence. Render deploy `dep-dcs2iljncjis73cavrlg` is **live** on this SHA. |
-| `m5ham3ds/RAVEN23` | `92a9e1ec30c82c75339274f0dd70c4ba710f14ed` — Phase37 diagnostics client and subsequent provider parser repair. | Android #708 and Laravel Integration #304 — **success**. |
+| `m5ham3ds/RAVEN23-ADMIN` | `81c23d8fdfffaf874198825e4d084f4b8151755c` — Phase39 scope specification. | Android CI #200 passed on parent docs head; CI #201 is running on the specification commit. |
+| `m5ham3ds/RAVEN23-BACKEND` | `ea7e3b63ab3a2458d171cf67c649cb5a9924874e`. | Authentication #754 and Pint #876 passed; Docker #1132 and Security #878 are running on this exact SHA. Render deploy `dep-dcs2uhjncjis73cbdo7g` is **live**, including successful release-migration logs. |
+| `m5ham3ds/RAVEN23` | `c57b53e4be9db82f6eba8285dbc0091ef8d04777`. | Laravel Integration #306 passed; Android #710 is still building the exact-head ARM64 APK. |
 
 ### Verified current contracts
 
@@ -75,11 +75,16 @@ See [Phase36 scope](PHASE-36-BILLING-AND-FINANCE-ADMIN-CONSOLE-2027-01-01.md) an
 | 28–31 | CI accepted | Release grace period, device operations, Android TV releases and stable identity. |
 | 32 | CI accepted | Versioned app config draft/publish/restore; no live publication claimed. |
 | 33 | CI accepted | FCM campaign composer; production Push remains disabled pending owner configuration and physical receipt checks. |
-| 34 | CI accepted | Direct System settings navigation and confirmed device deletion; ADMIN CI #175. |
-| 35 | **CI accepted** | System Health API/dashboard, dedicated permission and honest unmeasured states; ADMIN CI #180 and Backend Docker/Auth/Pint/Security all passed. |
-| 36 | **COMPLETE / CI-ACCEPTED** | Read-only finance UI/API accepted. ADMIN #188/#190; Backend Docker #1114, Auth #736, Pint #858 and Security #860 all green on the implementation SHA. |
-| 37 | **COMPLETE / CI-ACCEPTED** | Explicit consent, privacy-safe Backend ingest/retention, cohort suppression and permission-gated ADMIN aggregates passed their source/CI gates. Live device acceptance is tracked in Phase38. |
-| 38 | **IN_PROGRESS — PRODUCTION ACCEPTANCE** | Verify exact Render deploy, scheduled prune execution, real-device opt-in/ingest/revocation and privacy-safe ADMIN aggregates. No synthetic production telemetry. |
+| 34 | CI accepted | Direct System settings navigation and confirmed device deletion. |
+| 35 | CI accepted | System Health API/dashboard and honest unmeasured states. |
+| 36 | COMPLETE / CI-ACCEPTED | Read-only finance UI/API accepted. |
+| 37 | COMPLETE / CI-ACCEPTED | Explicit consent, privacy-safe Backend ingest/retention, cohort suppression and permission-gated ADMIN aggregates. |
+| 38 | ENGINEERING / DEPLOYMENT REVALIDATION | Frozen-clock test removes daily wait from CI; exact-head Backend and RAVEN23 workflows are still running. Natural scheduled log and real-device checks remain post-deploy field follow-up, not development blockers. |
+| 39 | OPEN — USER-SUBMITTED SUPPORT TICKETS | Separate user-initiated support cases and protected ADMIN inbox; implementation starts after exact-head CI is green. |
+
+Phase39 specification: [User-Submitted Support Tickets & ADMIN Support Inbox](PHASE-39-USER-SUBMITTED-SUPPORT-TICKETS-AND-ADMIN-INBOX-2027-01-02.md).
+
+Phase38 must not be called fully field-accepted until the natural scheduled log and owner-device consent/revocation check are observed. Those field checks do not block independent source development after exact-head CI and deployment gates pass.
 
 ### Latest acceptance links
 

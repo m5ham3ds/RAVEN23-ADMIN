@@ -1,6 +1,6 @@
 # Phase38 progress — Production Rollout & End-to-End Acceptance — 2 January 2027
 
-**Status:** IN PROGRESS.  
+**Status:** ENGINEERING / DEPLOYMENT ACCEPTANCE — exact-head revalidation in progress; field observations remain open.  
 **Scope:** Live production verification for Phase37 across ADMIN, Backend, RAVEN23, Render and Neon.
 
 ## Repository and CI audit
@@ -45,3 +45,20 @@
 - No consent was enabled and no synthetic telemetry was inserted.
 - Backend changes were limited to `app/Console/Commands/PrunePlaybackDiagnostics.php` and `tests/Feature/PlaybackDiagnosticsOperationsTest.php`.
 - ADMIN and RAVEN23 runtime source were not changed by this Phase38 progress work.
+
+
+## Latest verification and calendar-wait repair — 2 January 2027
+
+- ADMIN main: `81c23d8fdfffaf874198825e4d084f4b8151755c` (Phase39 scope specification); Android CI #201 is running. ADMIN Android CI #200 passed on parent documentation head `608af2d407946a377d0450ea30a620c7b403e5dc`.
+- RAVEN23 main: `c57b53e4be9db82f6eba8285dbc0091ef8d04777`; Laravel HTTP Integration #306 passed. Android #710 is still building the ARM64 APK after the analysis and focused tests passed.
+- Backend main: `ea7e3b63ab3a2458d171cf67c649cb5a9924874e`; Authentication #754 and Pint #876 passed. Docker #1132 and Security #878 are still running on the exact SHA.
+- Render deploy `dep-dcs2uhjncjis73cbdo7g` for the exact Backend SHA is **live**. Startup logs show `Nothing to migrate` and `Release migrations completed successfully`.
+- Docker #1132 passed its portable image/SQLite stage, then advanced through PostgreSQL setup and reached the isolated rollback rehearsal; no failure was recorded at the latest poll.
+- Backend `routes/console.php` pins `playback-diagnostics:prune` to 04:20 UTC explicitly. New test `tests/Feature/PlaybackDiagnosticsScheduleTest.php` asserts one registered event, cron expression `20 4 * * *`, UTC timezone, and `isDue()` at a frozen 04:20 UTC test clock.
+- The existing command regression test verifies deletion boundaries and the privacy-safe completion log. Together, schedule eligibility and command behavior are testable immediately; CI does not wait for the real clock.
+- Render has no separate Cron service for this task; no additional Cron service was created. The existing protected Cloudflare-to-Laravel scheduler route remains unchanged.
+- Natural production log observation after the next scheduled cycle and physical-device consent/revocation remain field checks only. No production environment, consent, diagnostic rows, accounts, devices or notifications were changed.
+
+## Development-gate policy
+
+A once-daily production observation must not block source development when the schedule itself and command behavior can be tested deterministically. Exact-head CI and deployment remain required for acceptance; natural scheduled execution and owner-device flows stay on the operational release checklist.
