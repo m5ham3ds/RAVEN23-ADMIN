@@ -70,3 +70,8 @@ CI run #34 is attached to this commit. Its final Flutter analysis, tests, APK pa
 The original Phase22 backend-gap paragraph is a historical snapshot and is superseded by Phase23. The backend now exposes user lifecycle, announcement create/delete, and runtime maintenance mutation routes. ADMIN has now wired these operations into actual user details, notification announcements and runtime settings. Phase23 also adds protected announcement editing and draft-release editing, with backend feature coverage. See `PHASE-23-ADMIN-ACTIONABLE-OPERATIONS-2026-12-26.md` for current functional boundaries and outstanding acceptance.
 
 The Phase22 claim that user lifecycle controls, announcement authoring/deletion and mutable runtime settings are unavailable should no longer be used as the current status. Live Push delivery, arbitrary wallet adjustments, user profile/credential changes and mutation of published release records remain outside the available approved contracts.
+
+
+## Current navigation supersession — Phase34, 1 January 2027
+
+The earlier **More** navigation and the earlier mobile navigation snapshot are historical. Phase34 removed the More destination and placed **إعدادات النظام** directly in the mobile primary navigation, linked to the protected `admin/runtime-config` resource. The dedicated local Settings destination remains in the drawer. The existing wide-screen sidebar/drawer behavior is retained. See `PHASE-34-DIRECT-SYSTEM-SETTINGS-AND-SAFE-DEVICE-DELETION-2027-01-01.md` and ADMIN Android CI #175.

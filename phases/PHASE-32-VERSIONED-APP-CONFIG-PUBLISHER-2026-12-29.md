@@ -33,6 +33,14 @@ New `test/admin_app_config_test.dart` verifies:
 3. `config.read` can read config but cannot write it.
 4. `config.publish` can be delegated through the administrator permission editor.
 
-CI acceptance is pending. Do not call the feature production-ready until the ADMIN full test/build workflow and Backend full test gates pass. A physical device and deployed Backend check remain separate acceptance items.
+## CI acceptance — 1 January 2027
+
+The cumulative ADMIN main `090f6052f37ebcd113aa976dea5808eaf6730404` passed Android CI #175, including formatting, analysis, all Flutter tests, ARM64 release APK, package/ABI/signature verification and artifact upload. The current Backend main `693efbc9097d52ed544d5a6f8a9990d81c5851e5` passed Docker Validation #1104 and Security Scan #850. These cumulative runs include the current app-configuration source and contract tests.
+
+- [ADMIN Android CI #175](https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/52847179475)
+- [Backend Docker Validation #1104](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53075633195)
+- [Backend Security Scan #850](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53075633184)
+
+Production configuration was not published as part of this acceptance. A deployed-backend check and physical-device configuration refresh remain separate acceptance items.
 
 No production configuration was published and no live Render/Neon resource was changed.

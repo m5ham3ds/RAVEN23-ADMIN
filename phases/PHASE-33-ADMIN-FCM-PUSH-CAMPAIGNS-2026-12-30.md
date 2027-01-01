@@ -27,3 +27,14 @@
 - A successful API response means only that outbox jobs were queued. It is not confirmation that Firebase accepted them or that a handset displayed the notification.
 - RAVEN23 background/terminated receive handling and physical-device tests are not part of this ADMIN commit and are not claimed complete.
 - No Render/Neon changes, real campaign sends, production key uploads or primary-app changes are made here.
+
+
+## Cumulative CI acceptance — 1 January 2027
+
+The current ADMIN main `090f6052f37ebcd113aa976dea5808eaf6730404` passed Android CI #175, including formatting, Flutter analysis/tests, ARM64 APK build, package/ABI/signer checks and artifact upload. Current Backend main `693efbc9097d52ed544d5a6f8a9990d81c5851e5` passed Docker #1104, Authentication #726, Pint #848 and Security #850.
+
+- [ADMIN Android CI #175](https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/52847179475)
+- [Backend Docker Validation #1104](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53075633195)
+- [Backend Authentication Regression #726](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53075633413)
+
+These are source/API/automated-build acceptances only. The safe provider defaults remain disabled. No campaign was sent by this documentation reconciliation, and it does not claim handset receipt or FCM production activation.

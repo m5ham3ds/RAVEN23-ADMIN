@@ -37,7 +37,7 @@ This phase closes that frontend/backend wiring gap and adds two audited update o
 - Added an in-app announcement composer for title, body and category.
 - Announcement records returned by the backend are now displayed separately from outbox records.
 - Existing announcements can be edited (title, body, category) and deleted. Each operation is recorded in the admin audit log.
-- These announcements are displayed in the RAVEN23 in-app inbox. They do **not** send device Push notifications. Live Push provider selection/delivery remains deferred under the existing project decisions and is not represented as active.
+- These announcements are displayed in the RAVEN23 in-app inbox and remain distinct from device Push. Phase33 later added a separately permissioned FCM campaign composer and protected queued-delivery contract; production Push remains disabled under the default environment settings until explicitly enabled and physically verified.
 
 ### Runtime settings
 
@@ -103,3 +103,8 @@ Backend feature tests added:
 **Implemented in ADMIN:** user search/filter/pagination/details and lifecycle actions; in-app announcement create/edit/delete; runtime maintenance controls; release draft editing and existing release lifecycle actions; administrator grant/permission/revoke management.
 
 **Still intentionally unavailable:** live Push delivery, secret/environment mutation, arbitrary wallet adjustments, profile/credential edits, audit-log mutation, and edits to already-published releases.
+
+
+## Current-main reconciliation — 1 January 2027
+
+Phase23's implemented user, announcement, runtime and release-draft operations remain in the current code. Its historical release-catalogue limitation is superseded by the current release-policy/bootstrap path; its Push deferral is superseded by the Phase33 campaign API/composer, while the production provider remains disabled. Current ADMIN/backend CI evidence is recorded in `phases/README.md`.

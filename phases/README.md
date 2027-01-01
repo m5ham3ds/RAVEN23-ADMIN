@@ -1,6 +1,6 @@
 # RAVEN23-ADMIN phases and mandatory contract
 
-**Date:** 2026-12-25  
+**Date:** 2027-01-01 (current-main reconciliation)  
 **Initial base:** `main` @ `d4e62ff7b36ccdb29956664290b79adb76fa9559`
 
 ## Working rules
@@ -16,7 +16,66 @@
 9. Provider choices remain deferred under Backend D-050/D-051; no external push, mail, hosting, or payment provider is selected here.
 10. Validate formatting, analysis, focused tests, the selected single-ABI APK build, package/ABI identity, and CI before closing phases.
 
-## Read-only repository audit
+
+## Current repository snapshot — 1 January 2027
+
+This section is authoritative for the current state. The repository audit and early phase-status notes below are retained as historical records from 25 December 2026 and must not be read as current implementation status.
+
+| Repository | Current `main` | Latest relevant CI evidence |
+|---|---|---|
+| `m5ham3ds/RAVEN23-ADMIN` | `090f6052f37ebcd113aa976dea5808eaf6730404` | Android CI #175 — **success**, including formatting, analysis, Flutter tests, ARM64 APK, ABI/package/signature checks and artifact upload. |
+| `m5ham3ds/RAVEN23-BACKEND` | `693efbc9097d52ed544d5a6f8a9990d81c5851e5` | Docker Validation #1104, Authentication Regression #726, Pint #848 and Security Scan #850 — **success**. |
+| `m5ham3ds/RAVEN23` | `dae3bb3b3c66d6bea575954e7b3a68496a95d723` | Laravel HTTP Integration #289 — **success**; Android APK #693 — **failed at Flutter analyze**, before tests/build. |
+
+### Verified current contracts
+
+- ADMIN authenticates the canonical RAVEN23 user through a separate MFA-protected ADMIN session. Ordinary user Sanctum tokens do not authorize ADMIN routes.
+- The current ADMIN client contains Overview, Users, Notifications, Devices, Releases, Runtime settings (shown as **إعدادات النظام**), App configuration, Administrators, Audit log and local Settings destinations. The mobile **More** destination has been removed; system/runtime settings are directly reachable. The separate local Settings page remains in the drawer.
+- Device access now includes confirmed deletion. The backend groups records by stable fingerprint when available; deletion revokes matching user sessions, push subscriptions and access-control rows, removes registrations and writes an audit entry. A blocked identity group must be restored before deletion. Records that have only an installation UUID remain UUID-scoped; same model/name is not enough evidence to merge them.
+- The primary app's current device registration code supplies device UUID, stable fingerprint when available, device name and platform to backend registration. Android fingerprint availability is conditional; older installations do not retroactively gain historical fingerprints.
+- Release metadata is consumed by the main app: Backend `ReleasePolicy` selects the latest published stable release per platform and `config/bootstrap` publishes the effective minimum build, force-update state, download URL and grace deadline. The main app's config repository and update gate consume these fields.
+- Versioned public app configuration is separate from runtime maintenance settings. Publication uses a validated public allow-list; private credentials and environment variables remain outside the admin editor.
+- FCM campaigns have a dedicated `notifications.push` permission, but the safe production defaults remain `RAVEN23_PUSH_ENABLED=false` and `RAVEN23_PUSH_PROVIDER=none`. Queue acceptance is not proof of FCM delivery or phone receipt.
+
+### Current CI failure outside the ADMIN repository
+
+The latest RAVEN23 Android workflow #693 failed at Flutter analysis. Two test doubles no longer match the updated optional cancellation-token method signatures:
+
+- `test/provider_health_session_controller_test.dart:198`: `_CatalogAuditProbe.checkVideoSources` omits the optional `cancellationToken` parameter.
+- `test/screens/common/source_health_probe_service_test.dart:1331`: `_OrderedSourceHealthProbeService.checkVideoSource` omits the optional `cancellationToken` parameter.
+
+The analyzer reported 102 total issues, but these two invalid overrides are the build-stopping errors. The Laravel integration workflow #289 passed on the same main SHA. This is recorded for visibility; the primary app is not modified by this ADMIN documentation sync.
+
+### Current phase disposition
+
+| Phase | Disposition | Notes |
+|---|---|---|
+| 00–01 | Accepted historical foundation | Later cumulative CI gates cover the current ADMIN package/build pipeline. |
+| 19–21 | Implemented; automated gates accepted | Separate admin identity/session, MFA and protected backend operations; Google Android and production deployment remain external acceptance checks. |
+| 22–23 | Superseded/extended | Navigation and operational controls evolved; the old More navigation and old backend-gap claims are historical. |
+| 25–27 | CI accepted | API contract, responsive layout and operational interaction coverage. |
+| 28 | CI accepted | Release grace-period and minimum-build controls. |
+| 29 | CI accepted | Device block/restore controls. |
+| 30 | CI accepted | Android TV release draft creation. |
+| 31 | CI accepted | Stable device identity display and safe coverage warnings. |
+| 32 | CI accepted | Versioned app configuration draft/publish/restore. |
+| 33 | CI accepted | FCM campaign composer and protected queue contract; production Push remains disabled pending owner configuration and physical receipt testing. |
+| 34 | CI accepted | Direct system-settings navigation and confirmed device deletion; evidence: ADMIN Android CI #175. |
+| 35 | Next | System Health monitoring: protected API, safe service checks, honest unknown/unmeasured states, and a dedicated ADMIN dashboard. |
+
+### Latest acceptance links
+
+- [ADMIN Android CI #175](https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/52847179475)
+- [Backend Docker Validation #1104](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53075633195)
+- [Backend Authentication Regression #726](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53075633413)
+- [Backend Pint #848](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53075633205)
+- [Backend Security Scan #850](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53075633184)
+- [RAVEN23 Android APK #693 — analyze failure](https://github.com/m5ham3ds/RAVEN23/actions/runs/53158987855)
+- [RAVEN23 Laravel HTTP Integration #289](https://github.com/m5ham3ds/RAVEN23/actions/runs/53158987697)
+
+CI acceptance does not itself prove that a feature is live on Render/Neon, that a migration is deployed, that a release has been published, or that physical-device Google/Push flows passed. No production data or infrastructure is mutated by this documentation reconciliation.
+
+## Historical read-only repository audit — 25 December 2026
 
 ### RAVEN23
 
@@ -99,15 +158,26 @@ An old application build can be denied online API access by a server-enforced mi
 - Owner-only operations reject non-owner admins.
 - Audit records redact credentials, OTPs, tokens, and invitation secrets.
 
-## Phase status
+## Phase status — historical entries reconciled on 1 January 2027
 
-- Phase 28 — release grace-period/minimum-build creation and draft-edit controls: implementation recorded; CI acceptance pending.
+The detailed current state and CI evidence are recorded in **Current repository snapshot — 1 January 2027** above. The original 25 December audit and chronological CI failure records below remain as historical evidence; earlier statements that later phases were pending or that backend endpoints did not exist are superseded by the current snapshot and phase reports.
 
-- Phase 00 repository audit: completed read-only.
-- Phase 01 Flutter foundation: source and CI scaffold prepared; CI acceptance pending.
-- Backend identity/API implementation: owner-approved and implemented in Phase19; CI and live deployment gates are tracked separately.
-- Live login requires the backend migration/deploy and one-time owner bootstrap. Google Android requires ADMIN package + stable signing SHA-1 registration.
-- User/release/notification/runtime-config operations remain blocked until their dedicated endpoints are implemented and security-tested.
+- Phase 19 — unified identity and separate ADMIN authentication: implemented; current backend authentication regression CI passes. Production bootstrap and real-device OAuth verification are tracked separately.
+- Phase 20 — ADMIN Google sign-in repair: client/backend flow implemented; Android OAuth registration must match the installed APK package and signing certificate. Physical-device sign-in remains a separate check.
+- Phase 21 — MFA and protected admin operations: implemented and covered by backend tests.
+- Phase 22 — navigation and operational UX: superseded by Phase 23 and Phase 34 for the latest navigation contract.
+- Phase 23 — user lifecycle, in-app announcements, runtime maintenance and release draft operations: implemented; protected backend contracts exist. Its release-catalogue caveat is superseded by Phase 28/30 and current ReleasePolicy/bootstrap integration.
+- Phase 25 — client API operation-contract tests: implemented.
+- Phase 26 — responsive layout: implemented.
+- Phase 27 — operational surface widget tests: implemented.
+- Phase 28 — release grace period and minimum supported build: implemented and CI accepted.
+- Phase 29 — device listing, block and restore: implemented and CI accepted.
+- Phase 30 — Android TV release creation: implemented and CI accepted.
+- Phase 31 — stable identity awareness: implemented and CI accepted.
+- Phase 32 — versioned app configuration publisher: implemented and CI accepted; production publication remains unclaimed.
+- Phase 33 — FCM Push campaigns: implemented and CI accepted; production FCM defaults remain disabled until owner configuration and physical-device receipt are verified.
+- Phase 34 — direct system-settings navigation and confirmed device deletion: implemented on ADMIN main and accepted by Android CI #175.
+- Phase 35 — System Health monitoring: next implementation phase.
 
 ## Security acceptance
 
