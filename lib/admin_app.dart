@@ -912,7 +912,7 @@ class AdminAppController extends ChangeNotifier {
       'releases.delete',
       'config.read', 'config.write', 'config.publish', 'system.maintenance', 'admins.read',
       'admins.invite', 'admins.update_permissions', 'admins.revoke',
-      'audit.read', 'system.health.read',
+      'audit.read', 'system.health.read', 'billing.read',
     };
     final selected = permissions.toSet();
     if (membershipId.trim().isEmpty || selected.isEmpty ||
@@ -1697,6 +1697,13 @@ class _AdminShellState extends State<_AdminShell> {
       icon: Icons.monitor_heart_outlined,
     ),
     _AdminDestination(
+      titleAr: 'المركز المالي',
+      titleEn: 'Billing & Finance',
+      endpoint: 'admin/billing/overview',
+      permission: 'billing.read',
+      icon: Icons.account_balance_wallet_outlined,
+    ),
+    _AdminDestination(
       titleAr: 'المستخدمون',
       titleEn: 'Users',
       endpoint: 'admin/users',
@@ -1917,7 +1924,9 @@ class _AdminShellState extends State<_AdminShell> {
                 ? const _AdminSettingsPage()
                 : selected.endpoint == 'admin/system-health'
                     ? _AdminSystemHealthPage(controller: state)
-                    : _AdminResourcePage(
+                    : selected.endpoint == 'admin/billing/overview'
+                        ? _AdminBillingPage(controller: state)
+                        : _AdminResourcePage(
                     key: ValueKey(selected.endpoint),
                     title: _label(context, selected),
                     endpoint: selected.endpoint,
@@ -2667,6 +2676,513 @@ class _AdminSystemHealthPageState extends State<_AdminSystemHealthPage> {
   }
 }
 
+class _AdminBillingPage extends StatefulWidget {
+  const _AdminBillingPage({required this.controller});
+
+  final AdminAppController controller;
+
+  @override
+  State<_AdminBillingPage> createState() => _AdminBillingPageState();
+}
+
+class _AdminBillingPageState extends State<_AdminBillingPage> {
+  late Future<Map<String, dynamic>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Map<String, dynamic> _data(dynamic response) {
+    if (response is! Map) return <String, dynamic>{};
+    final root = Map<String, dynamic>.from(response);
+    final nested = root['data'];
+    return nested is Map ? Map<String, dynamic>.from(nested) : root;
+  }
+
+  Future<Map<String, dynamic>> _load() async {
+    final results = await Future.wait<dynamic>([
+      widget.controller.loadResource(
+        'admin/billing/overview',
+        permission: 'billing.read',
+      ),
+      widget.controller.loadResource(
+        'admin/billing/wallets',
+        permission: 'billing.read',
+        query: const {'page': 1, 'per_page': 25},
+      ),
+      widget.controller.loadResource(
+        'admin/billing/transactions',
+        permission: 'billing.read',
+        query: const {'page': 1, 'per_page': 25},
+      ),
+      widget.controller.loadResource(
+        'admin/billing/entitlements',
+        permission: 'billing.read',
+        query: const {'page': 1, 'per_page': 25},
+      ),
+      widget.controller.loadResource(
+        'admin/billing/subscription-events',
+        permission: 'billing.read',
+        query: const {'page': 1, 'per_page': 25},
+      ),
+    ]);
+
+    return {
+      'overview': _data(results[0]),
+      'wallets': _data(results[1]),
+      'transactions': _data(results[2]),
+      'entitlements': _data(results[3]),
+      'events': _data(results[4]),
+    };
+  }
+
+  Future<void> _refresh() async {
+    final request = _load();
+    setState(() => _future = request);
+    try {
+      await request;
+    } catch (_) {
+      // The FutureBuilder presents the refreshed request error.
+    }
+  }
+
+  List<Map<String, dynamic>> _items(dynamic raw) {
+    if (raw is! Map || raw['items'] is! List) {
+      return <Map<String, dynamic>>[];
+    }
+    return (raw['items'] as List)
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
+
+  String _money(Object? cents, Object? currency, {bool signed = false}) {
+    final amount = cents is num ? cents.toInt() : int.tryParse('$cents') ?? 0;
+    final absolute = amount.abs();
+    final major = absolute ~/ 100;
+    final minor = (absolute % 100).toString().padLeft(2, '0');
+    final sign = amount < 0 ? '−' : (signed && amount > 0 ? '+' : '');
+    final code = (currency?.toString().trim().isNotEmpty ?? false)
+        ? currency.toString()
+        : 'USD';
+    return '$sign$code $major.$minor';
+  }
+
+  String _date(Object? raw) {
+    final value = DateTime.tryParse(raw?.toString() ?? '');
+    if (value == null) return '—';
+    return value.toLocal().toString().split('.').first;
+  }
+
+  Widget _metric(String label, String value, IconData icon) {
+    return SizedBox(
+      width: 145,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(13),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: _accent),
+              const SizedBox(height: 8),
+              Text(value, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              Text(label, style: const TextStyle(color: _muted, fontSize: 12)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _empty(String title, String detail) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 18),
+        child: Column(
+          children: [
+            const Icon(Icons.receipt_long_outlined, color: _muted, size: 34),
+            const SizedBox(height: 10),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 5),
+            Text(detail, textAlign: TextAlign.center, style: const TextStyle(color: _muted, height: 1.4)),
+          ],
+        ),
+      );
+
+  Widget _walletCard(Map<String, dynamic> item) {
+    final frozen = item['frozen'] == true;
+    return Card(
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: _accent.withValues(alpha: 0.12),
+          child: const Icon(Icons.account_balance_wallet_outlined, color: _accent),
+        ),
+        title: Text(
+          item['user_name']?.toString().trim().isNotEmpty == true
+              ? item['user_name'].toString()
+              : 'User #${item['user_id']}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Text(
+            '${item['user_email'] ?? ''}\n'
+            '${adminText(context, 'قابل للاستخدام', 'Spendable')}: '
+            '${_money(item['spendable_cents'], item['currency'])}\n'
+            '${adminText(context, 'الحالة', 'Status')}: '
+            '${frozen ? adminText(context, 'مجمّدة', 'Frozen') : item['status'] ?? '—'}',
+            style: const TextStyle(color: _muted, height: 1.45, fontSize: 12),
+          ),
+        ),
+        isThreeLine: true,
+        trailing: Text(
+          _money(item['balance_cents'], item['currency']),
+          textDirection: TextDirection.ltr,
+          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+        ),
+      ),
+    );
+  }
+
+  Widget _transactionCard(Map<String, dynamic> item) {
+    final amount = item['amount_cents'];
+    return Card(
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: _accent.withValues(alpha: 0.12),
+          child: const Icon(Icons.receipt_long_outlined, color: _accent),
+        ),
+        title: Text(
+          '${item['type'] ?? 'transaction'} · ${item['source'] ?? '—'}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Text(
+            '${item['user_email'] ?? ''}\n'
+            '${item['reference'] ?? ''}\n'
+            '${_date(item['recorded_at'])}',
+            style: const TextStyle(color: _muted, height: 1.4, fontSize: 11),
+          ),
+        ),
+        isThreeLine: true,
+        trailing: Text(
+          _money(amount, item['currency'], signed: true),
+          textDirection: TextDirection.ltr,
+          style: TextStyle(
+            color: (amount is num && amount < 0) ? const Color(0xFFFF7777) : const Color(0xFF45C486),
+            fontWeight: FontWeight.w900,
+            fontSize: 12,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _entitlementCard(Map<String, dynamic> item) {
+    final status = item['status']?.toString() ?? 'unknown';
+    final statusColor = switch (status) {
+      'active' => const Color(0xFF45C486),
+      'revoked' || 'expired' => const Color(0xFFE5AE4B),
+      _ => _muted,
+    };
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(13),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    item['user_email']?.toString() ?? '',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                Text(status, style: TextStyle(color: statusColor, fontWeight: FontWeight.w800)),
+              ],
+            ),
+            const SizedBox(height: 7),
+            Text(
+              '${item['code'] ?? '—'} · ${item['source'] ?? '—'} · r${item['revision'] ?? 0}',
+              style: const TextStyle(color: _muted, fontSize: 12),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              '${adminText(context, 'البداية', 'Starts')}: ${_date(item['starts_at'])}\n'
+              '${adminText(context, 'الانتهاء', 'Expires')}: ${_date(item['expires_at'])}',
+              style: const TextStyle(color: _muted, fontSize: 11, height: 1.4),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _eventCard(Map<String, dynamic> item) => Card(
+        child: ListTile(
+          leading: const Icon(Icons.history, color: _accent),
+          title: Text(
+            '${item['event_type'] ?? 'event'} · ${item['entitlement_code'] ?? '—'}',
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+          subtitle: Text(
+            '${item['user_email'] ?? ''}\n'
+            '${item['source'] ?? ''} · ${item['projection_status'] ?? ''}\n'
+            '${_date(item['occurred_at'])}',
+            style: const TextStyle(color: _muted, height: 1.4, fontSize: 11),
+          ),
+          isThreeLine: true,
+        ),
+      );
+
+  Widget _overviewTab(Map<String, dynamic> data) {
+    final overview = data['overview'] is Map
+        ? Map<String, dynamic>.from(data['overview'] as Map)
+        : <String, dynamic>{};
+    final summary = overview['summary'] is Map
+        ? Map<String, dynamic>.from(overview['summary'] as Map)
+        : <String, dynamic>{};
+    final commerce = overview['commerce'] is Map
+        ? Map<String, dynamic>.from(overview['commerce'] as Map)
+        : <String, dynamic>{};
+    final currencyTotals = overview['currency_totals'] is List
+        ? List<Map<String, dynamic>>.from((overview['currency_totals'] as List).whereType<Map>().map((x) => Map<String, dynamic>.from(x)))
+        : <Map<String, dynamic>>[];
+    final transactionTotals = overview['transaction_totals'] is List
+        ? List<Map<String, dynamic>>.from((overview['transaction_totals'] as List).whereType<Map>().map((x) => Map<String, dynamic>.from(x)))
+        : <Map<String, dynamic>>[];
+
+    return ListView(
+      key: const ValueKey('admin-billing-overview-tab'),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(12),
+      children: [
+        Wrap(
+          spacing: 7,
+          runSpacing: 7,
+          children: [
+            _metric(adminText(context, 'المحافظ', 'Wallets'), '${summary['wallet_count'] ?? 0}', Icons.account_balance_wallet_outlined),
+            _metric(adminText(context, 'المعاملات', 'Transactions'), '${summary['transaction_count'] ?? 0}', Icons.receipt_long_outlined),
+            _metric(adminText(context, 'Plus النشطة', 'Active Plus'), '${summary['active_plus_entitlements'] ?? 0}', Icons.workspace_premium_outlined),
+            _metric(adminText(context, 'أحداث الاشتراك', 'Subscription events'), '${summary['subscription_event_count'] ?? 0}', Icons.history),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(adminText(context, 'الأرصدة حسب العملة', 'Balances by currency'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+        if (currencyTotals.isEmpty)
+          _empty(adminText(context, 'لا توجد محافظ', 'No wallets'), adminText(context, 'لم تُنشأ محافظ في قاعدة البيانات بعد.', 'No wallet records have been created yet.'))
+        else
+          for (final total in currencyTotals)
+            Card(
+              child: ListTile(
+                title: Text(total['currency']?.toString() ?? '—'),
+                subtitle: Text('${adminText(context, 'محافظ', 'Wallets')}: ${total['wallet_count'] ?? 0}'),
+                trailing: Text(
+                  _money(total['balance_cents'], total['currency']),
+                  textDirection: TextDirection.ltr,
+                  style: const TextStyle(fontWeight: FontWeight.w900),
+                ),
+              ),
+            ),
+        const SizedBox(height: 10),
+        Text(adminText(context, 'حركة دفتر المحفظة', 'Wallet ledger activity'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+        if (transactionTotals.isEmpty)
+          _empty(adminText(context, 'لا توجد معاملات', 'No transactions'), adminText(context, 'لم تسجل المحافظ أي معاملات حتى الآن.', 'No wallet ledger entries have been recorded yet.'))
+        else
+          for (final total in transactionTotals)
+            Card(
+              child: ListTile(
+                title: Text(total['currency']?.toString() ?? '—'),
+                subtitle: Text('${adminText(context, 'عدد القيود', 'Entries')}: ${total['transaction_count'] ?? 0}'),
+                trailing: Text(
+                  '${adminText(context, 'إضافة', 'Credits')}: ${_money(total['credited_cents'], total['currency'])}\n'
+                  '${adminText(context, 'خصم', 'Debits')}: ${_money(total['debited_cents'], total['currency'])}',
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(fontSize: 11, height: 1.4, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+        const SizedBox(height: 10),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.lock_outline, color: _muted),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        adminText(context, 'الشراء وعمليات الشحن غير مفعّلة', 'Purchases and top-ups are not enabled'),
+                        style: const TextStyle(fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  commerce['note']?.toString() ?? adminText(context, 'لا يعرض المركز أي معاملات دفع غير موجودة في الخادم.', 'No payment activity is shown unless it exists in the backend.'),
+                  style: const TextStyle(color: _muted, height: 1.45, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '${adminText(context, 'آخر تجميع', 'Last aggregate')}: ${_date(overview['generated_at'])}',
+          style: const TextStyle(color: _muted, fontSize: 11),
+        ),
+      ],
+    );
+  }
+
+  Widget _pageTab({
+    required String keyName,
+    required List<Map<String, dynamic>> rows,
+    required Widget Function(Map<String, dynamic>) cardBuilder,
+    required String emptyTitle,
+    required String emptyDetail,
+  }) {
+    return ListView(
+      key: ValueKey('admin-billing-$keyName-tab'),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(12),
+      children: rows.isEmpty
+          ? [_empty(emptyTitle, emptyDetail)]
+          : rows.map(cardBuilder).toList(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>>(
+      key: ObjectKey(_future),
+      future: _future,
+      builder: (context, snapshot) {
+        final data = snapshot.data ?? <String, dynamic>{};
+        final wallets = _items(data['wallets']);
+        final transactions = _items(data['transactions']);
+        final entitlements = _items(data['entitlements']);
+        final events = _items(data['events']);
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 18, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          adminText(context, 'المركز المالي', 'Billing & Finance'),
+                          style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          adminText(context, 'بيانات دفتر الخادم للقراءة فقط.', 'Server ledger data, read-only.'),
+                          style: const TextStyle(color: _muted, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: adminText(context, 'تحديث البيانات المالية', 'Refresh finance data'),
+                    onPressed: snapshot.connectionState == ConnectionState.waiting ? null : _refresh,
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
+              ),
+            ),
+            if (snapshot.connectionState != ConnectionState.waiting && snapshot.hasError)
+              Expanded(
+                child: _empty(
+                  adminText(context, 'تعذر تحميل البيانات المالية', 'Could not load finance data'),
+                  snapshot.error.toString(),
+                ),
+              )
+            else if (snapshot.connectionState == ConnectionState.waiting)
+              const Expanded(child: Center(child: CircularProgressIndicator(color: _accent)))
+            else
+              Expanded(
+                child: DefaultTabController(
+                  length: 4,
+                  child: Column(
+                    children: [
+                      TabBar(
+                        isScrollable: true,
+                        tabAlignment: TabAlignment.start,
+                        labelColor: _accent,
+                        tabs: [
+                          Tab(text: adminText(context, 'ملخص', 'Overview')),
+                          Tab(text: adminText(context, 'المحافظ', 'Wallets')),
+                          Tab(text: adminText(context, 'المعاملات', 'Transactions')),
+                          Tab(text: adminText(context, 'Plus', 'Plus')),
+                        ],
+                      ),
+                      Expanded(
+                        child: RefreshIndicator(
+                          color: _accent,
+                          onRefresh: _refresh,
+                          child: TabBarView(
+                            children: [
+                              _overviewTab(data),
+                              _pageTab(
+                                keyName: 'wallets',
+                                rows: wallets,
+                                cardBuilder: _walletCard,
+                                emptyTitle: adminText(context, 'لا توجد محافظ', 'No wallets'),
+                                emptyDetail: adminText(context, 'لا توجد محافظ مسجلة لعرضها.', 'There are no wallet records to display.'),
+                              ),
+                              _pageTab(
+                                keyName: 'transactions',
+                                rows: transactions,
+                                cardBuilder: _transactionCard,
+                                emptyTitle: adminText(context, 'لا توجد معاملات', 'No transactions'),
+                                emptyDetail: adminText(context, 'دفتر المحفظة لا يحتوي على قيود حتى الآن.', 'The wallet ledger has no entries yet.'),
+                              ),
+                              ListView(
+                                key: const ValueKey('admin-billing-plus-tab'),
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                padding: const EdgeInsets.all(12),
+                                children: [
+                                  Text(adminText(context, 'الاستحقاقات الحالية', 'Current entitlements'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                                  if (entitlements.isEmpty)
+                                    _empty(adminText(context, 'لا توجد استحقاقات', 'No entitlements'), adminText(context, 'لا توجد سجلات Plus حالية.', 'No current Plus entitlement records exist.'))
+                                  else
+                                    for (final item in entitlements) _entitlementCard(item),
+                                  const SizedBox(height: 10),
+                                  Text(adminText(context, 'سجل أحداث الاشتراك', 'Subscription event history'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                                  if (events.isEmpty)
+                                    _empty(adminText(context, 'لا توجد أحداث', 'No events'), adminText(context, 'لم تُسجل أحداث استحقاق بعد.', 'No subscription events have been recorded yet.'))
+                                  else
+                                    for (final item in events) _eventCard(item),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _AdminResourcePage extends StatefulWidget {
   const _AdminResourcePage({
     required this.title,
@@ -2736,6 +3252,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     'admins.revoke',
     'audit.read',
     'system.health.read',
+    'billing.read',
   ];
 
   @override

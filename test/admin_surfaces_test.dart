@@ -125,6 +125,114 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
         },
       };
     }
+    if (method == 'GET' && path == 'admin/billing/overview') {
+      return {
+        'success': true,
+        'data': {
+          'generated_at': '2027-01-01T16:30:00Z',
+          'summary': {
+            'wallet_count': 1,
+            'transaction_count': 1,
+            'active_plus_entitlements': 1,
+            'subscription_event_count': 1,
+          },
+          'currency_totals': [
+            {'currency': 'USD', 'wallet_count': 1, 'balance_cents': 1250, 'spendable_cents': 1000},
+          ],
+          'transaction_totals': [
+            {'currency': 'USD', 'transaction_count': 1, 'credited_cents': 1250, 'debited_cents': 0},
+          ],
+          'commerce': {
+            'purchases_enabled': false,
+            'topups_available': false,
+            'payment_settlement_available': false,
+            'coupon_redemption_available': false,
+            'automatic_wallet_renewal_available': false,
+            'note': 'Top-up and payment settlement are not implemented in the current backend.',
+          },
+        },
+      };
+    }
+    if (method == 'GET' && path == 'admin/billing/wallets') {
+      return {
+        'success': true,
+        'data': {
+          'items': [
+            {
+              'id': 'wallet-1',
+              'user_id': '7',
+              'user_name': 'Sample User',
+              'user_email': 'sample.user@example.test',
+              'currency': 'USD',
+              'balance_cents': 1250,
+              'spendable_cents': 1000,
+              'status': 'active',
+              'frozen': false,
+              'revision': 2,
+            },
+          ],
+          'pagination': {'page': 1, 'last_page': 1, 'total': 1},
+        },
+      };
+    }
+    if (method == 'GET' && path == 'admin/billing/transactions') {
+      return {
+        'success': true,
+        'data': {
+          'items': [
+            {
+              'id': 'transaction-1',
+              'user_email': 'sample.user@example.test',
+              'currency': 'USD',
+              'type': 'topup',
+              'source': 'internal',
+              'amount_cents': 1250,
+              'balance_after_cents': 1250,
+              'reference': 'fixture-reference',
+              'recorded_at': '2027-01-01T16:00:00Z',
+            },
+          ],
+          'pagination': {'page': 1, 'last_page': 1, 'total': 1},
+        },
+      };
+    }
+    if (method == 'GET' && path == 'admin/billing/entitlements') {
+      return {
+        'success': true,
+        'data': {
+          'items': [
+            {
+              'user_email': 'sample.user@example.test',
+              'code': 'ad_free',
+              'status': 'active',
+              'starts_at': '2026-12-01T10:00:00Z',
+              'expires_at': '2027-02-01T10:00:00Z',
+              'source': 'internal',
+              'revision': 1,
+            },
+          ],
+          'pagination': {'page': 1, 'last_page': 1, 'total': 1},
+        },
+      };
+    }
+    if (method == 'GET' && path == 'admin/billing/subscription-events') {
+      return {
+        'success': true,
+        'data': {
+          'items': [
+            {
+              'user_email': 'sample.user@example.test',
+              'event_type': 'granted',
+              'entitlement_code': 'ad_free',
+              'source': 'internal',
+              'projection_status': 'applied',
+              'occurred_at': '2026-12-01T10:00:00Z',
+            },
+          ],
+          'pagination': {'page': 1, 'last_page': 1, 'total': 1},
+        },
+      };
+    }
     if (method == 'GET' && path == 'admin/overview') {
       return {
         'success': true,
@@ -407,6 +515,7 @@ class _SurfaceHarness {
         'devices.block',
         'devices.restore',
         'devices.delete',
+        'billing.read',
       },
     );
     return _SurfaceHarness(controller, adapter, dio);
@@ -830,6 +939,52 @@ void main() {
       await tester.drag(page, const Offset(0, -560));
       await _pumpFrames(tester);
       expect(find.text('معطل'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Billing & Finance loads read-only ledger data and exposes its sections',
+    (tester) async {
+      final harness = await _SurfaceHarness.create();
+      addTearDown(harness.dispose);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await _mountAtPhoneWidth(tester, harness);
+
+      await tester.tap(find.byTooltip('القائمة الجانبية'));
+      await _pumpFrames(tester);
+      await tester.ensureVisible(find.text('المركز المالي'));
+      await tester.tap(find.text('المركز المالي'));
+      await _pumpFrames(tester);
+
+      expect(find.byKey(const ValueKey('admin-billing-overview-tab')), findsOneWidget);
+      expect(find.text('الشراء وعمليات الشحن غير مفعّلة'), findsOneWidget);
+      expect(find.text('1'), findsWidgets);
+      final financePaths = harness.adapter.requests
+          .where((request) => request.path.startsWith('admin/billing/'))
+          .map((request) => request.path)
+          .toSet();
+      expect(
+        financePaths,
+        containsAll({
+          'admin/billing/overview',
+          'admin/billing/wallets',
+          'admin/billing/transactions',
+          'admin/billing/entitlements',
+          'admin/billing/subscription-events',
+        }),
+      );
+
+      await tester.tap(find.text('المحافظ'));
+      await _pumpFrames(tester);
+      expect(find.byKey(const ValueKey('admin-billing-wallets-tab')), findsOneWidget);
+      expect(find.text('sample.user@example.test'), findsOneWidget);
+
+      await tester.tap(find.text('Plus'));
+      await _pumpFrames(tester);
+      expect(find.byKey(const ValueKey('admin-billing-plus-tab')), findsOneWidget);
+      expect(find.text('سجل أحداث الاشتراك'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

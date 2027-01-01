@@ -385,6 +385,38 @@ void main() {
       expect(request.queryParameters, {'page': 2, 'per_page': 25});
     });
 
+    test('billing reads require the dedicated permission before network access', () async {
+      final denied = await _Harness.create({'dashboard.read'});
+      addTearDown(denied.dispose);
+
+      await expectLater(
+        denied.controller.loadResource(
+          'admin/billing/overview',
+          permission: 'billing.read',
+        ),
+        throwsA(isA<AdminApiException>()),
+      );
+      expect(denied.adapter.requests, isEmpty);
+
+      final allowed = await _Harness.create({'billing.read'});
+      addTearDown(allowed.dispose);
+      await allowed.controller.loadResource(
+        'admin/billing/overview',
+        permission: 'billing.read',
+        query: {'page': 2, 'per_page': 25},
+      );
+      expect(allowed.adapter.requests, hasLength(1));
+      _expectRequest(
+        allowed.adapter.requests.single,
+        method: 'GET',
+        path: 'admin/billing/overview',
+      );
+      expect(
+        allowed.adapter.requests.single.queryParameters,
+        {'page': 2, 'per_page': 25},
+      );
+    });
+
     test('denies every mutation before any network request when permission is absent', () async {
       final harness = await _Harness.create({'users.read'});
       addTearDown(harness.dispose);
