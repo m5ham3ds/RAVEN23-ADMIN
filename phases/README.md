@@ -17,15 +17,15 @@
 10. Validate formatting, analysis, focused tests, the selected single-ABI APK build, package/ABI identity, and CI before closing phases.
 
 
-## Current repository snapshot — 1 January 2027 (Phase35 accepted)
+## Current repository snapshot — 1 January 2027 (Phase36 in progress; ADMIN UI accepted)
 
 This section is authoritative for the current state. The original 25 December audit and earlier dated phase-status notes remain as historical evidence and are not the current implementation snapshot.
 
 | Repository | Current `main` | Verified implementation / CI |
 |---|---|---|
-| `m5ham3ds/RAVEN23-ADMIN` | Phase35 code acceptance SHA `96ed150e52cfe3a3eed264c30307f9b1b80186a5`; phase documentation and README are synchronized on current `main`. | Android CI #180 and documentation-sync CI #182 — **success**, including format/analyze/tests, ARM64 APK, package/ABI/signature checks and artifact upload. |
-| `m5ham3ds/RAVEN23-BACKEND` | `a418fb17f7f1d236706b4e747ec80aee66e652c8` (phase-doc sync) | Phase35 code SHA `496a00f62105bfe18784602584495f402b7b3ea7`; Docker #1108, Auth #730, Pint #852 and Security #854 — **success**. |
-| `m5ham3ds/RAVEN23` | `dae3bb3b3c66d6bea575954e7b3a68496a95d723` | Laravel HTTP Integration #289 — **success**; Android APK #693 — **failed at Flutter analyze** before tests/build. Main app remained read-only during this work. |
+| `m5ham3ds/RAVEN23-ADMIN` | `a8e7e04975e4e11eb8328f5f4e4ab963114020c4` — Phase36 Billing & Finance UI. | ADMIN Android CI #188 — **success**; format/analyze/unit tests, ARM64 APK, package/ABI/signature verification and artifact upload. Backend API acceptance remains gated by Docker #1114. |
+| `m5ham3ds/RAVEN23-BACKEND` | `1a34742360bb04821ff103e2a3a027a8553867a8` — Phase36 read-only Billing API. | Auth #736, Pint #858, Security #860 — **success**; Docker #1114 still running its release rollback rehearsal at this snapshot. |
+| `m5ham3ds/RAVEN23` | `c40a907e590efcbde6e5978e7ec782372ae9d5bd` (Phase80 report sync; implementation SHA `086afd960e50fdd86516d31065dba94fea476ff8`) | Android CI #694 and Laravel Integration #290 on implementation SHA — **success**; report-only head triggered #695 and #291, with #291 **success** and #695 in progress at this snapshot. |
 
 ### Verified current contracts
 
@@ -38,12 +38,24 @@ This section is authoritative for the current state. The original 25 December au
 - Phase35 adds a dedicated **System Health / صحة النظام** destination and protected `GET /api/v1/admin/system-health` endpoint. It measures the current ADMIN request, database/schema readiness, a temporary cache write/read probe, supported queue/outbox state and FCM configuration readiness. The dedicated `system.health.read` capability protects the endpoint and is delegatable.
 - Health states distinguish `healthy`, `degraded`, `critical`, `disabled`, `not_applicable` and `unmeasured`. Queue worker, scheduler and external providers are not inferred healthy without reliable heartbeat/probe evidence. Overall status becomes `unmeasured` while relevant checks remain unmeasured and no critical/degraded check takes precedence.
 - System Health uses manual refresh only; it does not poll continuously or keep free services awake.
+- Phase36 introduces a dedicated `billing.read` capability, separate from `dashboard.read`, and read-only `GET /api/v1/admin/billing/*` resources for overview, wallets, wallet transactions, Plus entitlements and subscription-event history. The API groups all totals by currency and is non-cached; it does not mutate balances or create financial events.
+- The ADMIN Billing & Finance page presents Overview, Wallets, Transactions and Plus tabs, consuming all five read endpoints. It displays only persisted ledger and entitlement data, and explicitly states that top-ups, payment settlement, coupon redemption and auto-renewal are unavailable in the current backend contract.
 
 ### Failure diagnosis and repairs
 
 - ADMIN CI #178 failed because the FCM status card was below the lazy phone-list viewport; the test now scrolls to the card before asserting its status.
 - ADMIN CI #179 exposed a refresh callback returning a Future from `setState`; the callback now uses a synchronous block closure. ADMIN CI #180 passed.
 - Backend Pint #849/#850 flagged fully-qualified exception references. They were normalized to imported symbols; Pint #851/#852 passed and Docker #1108 reran Pint successfully.
+
+### Phase36 — Billing & Finance (partial acceptance; Backend Docker gate pending)
+
+- ADMIN UI implementation is on `a8e7e04975e4e11eb8328f5f4e4ab963114020c4`; [ADMIN Android CI #188](https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/53169625725) passed, including the focused widget test, unit suite, ARM64 APK, package/ABI checks, signer verification and artifact upload.
+- Backend read-only finance API is on `1a34742360bb04821ff103e2a3a027a8553867a8`. The separate Auth #736, Pint #858 and Security #860 workflows passed. Docker #1114 has passed SQLite/production-image construction, PostgreSQL migration/auth/media-sync, Neon synthetic migration/backup/restore and non-root readiness checks; the final rollback rehearsal is still running.
+- Finance permissions are non-inheriting: `dashboard.read` alone cannot access the finance routes. The backend tests cover the dedicated capability and redaction of ledger internals.
+- CI failures #184–#187 were traced to UI-test assumptions (lazy offscreen list items, text embedded in a multiline widget, and targeting an offscreen tab). The test now scrolls to the notice, asserts the standalone wallet title and uses a Tab-specific finder with `ensureVisible`; #188 passed.
+- Payment-provider selection, top-up endpoints, settlement, coupons, refunds and automatic wallet renewal remain out of scope under the current Phase09/D-050/D-051 decisions. No balance-adjustment action was added.
+
+See [Phase36 scope](PHASE-36-BILLING-AND-FINANCE-ADMIN-CONSOLE-2027-01-01.md) and [Phase36 progress report](reports/PHASE-36-ADMIN-FINANCE-CONSOLE-PROGRESS-2027-01-01.md).
 
 ### Current phase disposition
 
@@ -58,7 +70,7 @@ This section is authoritative for the current state. The original 25 December au
 | 33 | CI accepted | FCM campaign composer; production Push remains disabled pending owner configuration and physical receipt checks. |
 | 34 | CI accepted | Direct System settings navigation and confirmed device deletion; ADMIN CI #175. |
 | 35 | **CI accepted** | System Health API/dashboard, dedicated permission and honest unmeasured states; ADMIN CI #180 and Backend Docker/Auth/Pint/Security all passed. |
-| 36 | Next | Billing & Finance, beginning with read-only financial overview, wallets, transactions, top-ups and Plus entitlements. |
+| 36 | **IN_PROGRESS** | Read-only finance overview, wallets, transactions and Plus UI/API are implemented. ADMIN CI #188 passed; Backend Docker #1114 is the remaining acceptance gate. Top-ups/payments/coupons remain disabled by decision. |
 
 ### Latest acceptance links
 
@@ -70,6 +82,13 @@ This section is authoritative for the current state. The original 25 December au
 - [Documentation synchronization — ADMIN CI #176](https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/53162215009)
 - [RAVEN23 Android APK #693 — analyzer failure](https://github.com/m5ham3ds/RAVEN23/actions/runs/53158987855)
 - [RAVEN23 Laravel HTTP Integration #289](https://github.com/m5ham3ds/RAVEN23/actions/runs/53158987697)
+- [ADMIN Android CI #188 — Phase36 UI accepted](https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/53169625725)
+- [Backend Docker Validation #1114 — Phase36 API acceptance pending](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53169182009)
+- [Backend Authentication Regression #736](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53169182016)
+- [Backend Pint #858](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53169182057)
+- [Backend Security Scan #860](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53169182048)
+- [RAVEN23 Android APK #694 — Phase80 implementation accepted](https://github.com/m5ham3ds/RAVEN23/actions/runs/53167745907)
+- [RAVEN23 Laravel HTTP Integration #290](https://github.com/m5ham3ds/RAVEN23/actions/runs/53167745891)
 
 CI acceptance does not prove deployment, live Render/Neon API verification, release publication or physical-device Google/Push flows. No production data, devices, secrets or infrastructure resources were changed during Phase35.
 
