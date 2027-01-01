@@ -2607,7 +2607,7 @@ class _AdminSystemHealthPageState extends State<_AdminSystemHealthPage> {
               if (generatedAt.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Text(
-                  '${adminText(context, 'آخر فحص', 'Last check')}: $generatedAt',
+                  "${adminText(context, 'آخر فحص', 'Last check')}: $generatedAt",
                   style: const TextStyle(color: _muted, fontSize: 11),
                 ),
               ],
