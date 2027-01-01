@@ -6425,7 +6425,7 @@ class _AdminSupportTicketDialogState extends State<_AdminSupportTicketDialog> {
                 const SizedBox(height: 6),
                 if (data['customer'] is Map)
                   Text(
-                    ${data['customer']['name'] ?? ''} · ${data['customer']['email'] ?? ''},
+                    "${data['customer']['name'] ?? ''} · ${data['customer']['email'] ?? ''}",
                     style: const TextStyle(color: _muted),
                   ),
                 const SizedBox(height: 8),
