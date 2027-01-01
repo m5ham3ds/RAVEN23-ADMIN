@@ -38,6 +38,7 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
   final List<Map<String, dynamic>> administrators = [];
   final List<Map<String, dynamic>> devices = [];
 
+  bool playbackDiagnosticsFails = false;
   Map<String, dynamic> playbackDiagnostics = <String, dynamic>{
     'generated_at': '2027-01-01T16:30:00Z',
     'period_days': 7,
@@ -159,6 +160,12 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
 
   dynamic _responseFor(String method, String path) {
     if (method == 'GET' && path == 'admin/support/playback/overview') {
+      if (playbackDiagnosticsFails) {
+        return {
+          'success': false,
+          'message': 'Diagnostics unavailable for this test.',
+        };
+      }
       return {
         'success': true,
         'data': playbackDiagnostics,
@@ -1885,5 +1892,95 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+
+
+  testWidgets(
+    'Playback diagnostics displays a true empty state when the API returns no reports',
+    (tester) async {
+      final harness = await _SurfaceHarness.create();
+      addTearDown(harness.dispose);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      harness.controller.session = const AdminSession(
+        id: 'support-reader',
+        displayName: 'Support Reader',
+        email: 'support-reader@example.test',
+        role: 'administrator',
+        permissions: {'dashboard.read', 'support.playback.read'},
+      );
+      harness.adapter.playbackDiagnostics = <String, dynamic>{
+        'generated_at': '2027-01-01T16:30:00Z',
+        'period_days': 7,
+        'minimum_cohort': 10,
+        'suppressed': false,
+        'summary': <String, dynamic>{},
+        'by_provider': <dynamic>[],
+        'by_failure_category': <dynamic>[],
+        'by_version': <dynamic>[],
+        'by_surface': <dynamic>[],
+        'by_platform': <dynamic>[],
+      };
+      await _mountAtPhoneWidth(tester, harness);
+
+      await tester.tap(find.byTooltip('القائمة الجانبية'));
+      await _pumpFrames(tester, frames: 6);
+      await tester.tap(find.text('تشخيص التشغيل'));
+      await _pumpFrames(tester);
+
+      expect(find.byKey(const ValueKey('admin-playback-diagnostics-page')), findsOneWidget);
+      expect(find.text('لا توجد تقارير بعد'), findsOneWidget);
+      expect(find.text('50'), findsNothing);
+      expect(find.text('quickjs'), findsNothing);
+      expect(
+        harness.adapter.requests.any(
+          (request) =>
+              request.method == 'GET' &&
+              request.path == 'admin/support/playback/overview',
+        ),
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Playback diagnostics shows an API error state without exposing diagnostic data',
+    (tester) async {
+      final harness = await _SurfaceHarness.create();
+      addTearDown(harness.dispose);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      harness.controller.session = const AdminSession(
+        id: 'support-reader',
+        displayName: 'Support Reader',
+        email: 'support-reader@example.test',
+        role: 'administrator',
+        permissions: {'dashboard.read', 'support.playback.read'},
+      );
+      harness.adapter.playbackDiagnosticsFails = true;
+      await _mountAtPhoneWidth(tester, harness);
+
+      await tester.tap(find.byTooltip('القائمة الجانبية'));
+      await _pumpFrames(tester, frames: 6);
+      await tester.tap(find.text('تشخيص التشغيل'));
+      await _pumpFrames(tester);
+
+      expect(find.byKey(const ValueKey('admin-playback-diagnostics-page')), findsOneWidget);
+      expect(find.text('تعذر تحميل التقارير'), findsOneWidget);
+      expect(find.text('50'), findsNothing);
+      expect(find.text('quickjs'), findsNothing);
+      expect(
+        harness.adapter.requests.where(
+          (request) =>
+              request.method == 'GET' &&
+              request.path == 'admin/support/playback/overview',
+        ),
+        hasLength(1),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
 
 }

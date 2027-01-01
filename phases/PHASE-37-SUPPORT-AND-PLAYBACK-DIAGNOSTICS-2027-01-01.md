@@ -127,6 +127,21 @@ Phase37 is opened as an audit/specification phase. No runtime telemetry is being
 - The admin navigation change preserves existing destination ordering; playback diagnostics is placed after Audit Log and remains outside the primary mobile bottom-navigation items.
 - Companion RAVEN23 client and Backend CI gates also passed; their accepted SHAs and artifact identifiers are recorded in their Phase37 implementation records.
 
+
+## Verified acceptance gates
+
+- [x] Explicit opt-in defaults OFF, survives restart, is revocable, and is independent of Mixpanel.
+- [x] Client does not submit when consent is absent/OFF, the session is guest or logged out, or server authorization is unavailable; reporting is best-effort and never blocks player transitions.
+- [x] Client allow-list strips content IDs, URLs, raw exceptions, headers, tokens and user/device identities; negative serialization tests verify forbidden keys and values.
+- [x] Backend feature tests cover missing consent, guest/unauthorized requests, malformed/unknown keys, oversized batches, replayed event IDs, clock skew and per-account rate limits.
+- [x] Backend derives version/build/platform from validated headers; sensitive identifiers and secrets are not persisted.
+- [x] Retention and low-cohort suppression tests pass.
+- [x] ADMIN endpoint has a separate server-enforced permission and returns aggregates only.
+- [x] ADMIN Flutter widget tests cover authorized data, suppressed cohorts, true empty responses, API error responses and permission denial.
+- [x] Backend Docker/Auth/Pint/Security and ADMIN Android Analyze/Tests/ARM64/package/signature CI passed on the accepted implementation SHAs.
+- [ ] A single deployed cross-repository end-to-end run from an installed app through the live Backend into ADMIN is not claimed; separate client HTTP-contract, Backend feature/PostgreSQL and ADMIN API/widget suites passed.
+- [ ] Production rollout remains separate: apply migration 000038, verify scheduler execution and hash-key configuration before enabling production reporting.
+
 ## Operational boundary
 
 The ADMIN API remains aggregate-only and server-enforced. It does not expose event-level rows, account/device lookup or free-text tickets. A production rollout still requires migration 000038 and Backend scheduler/hash-key verification in the target environment. This CI run does not prove a live Render deployment or physical-device playback.
