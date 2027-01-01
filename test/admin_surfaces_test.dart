@@ -38,6 +38,80 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
   final List<Map<String, dynamic>> administrators = [];
   final List<Map<String, dynamic>> devices = [];
 
+  Map<String, dynamic> playbackDiagnostics = <String, dynamic>{
+    'generated_at': '2027-01-01T16:30:00Z',
+    'period_days': 7,
+    'minimum_cohort': 10,
+    'suppressed': false,
+    'summary': <String, dynamic>{
+      'report_count': 50,
+      'reporting_accounts': 12,
+      'failed_start_count': 6,
+      'playback_error_count': 4,
+      'buffering_issue_count': 3,
+      'slow_start_count': 2,
+      'provider_issue_count': 1,
+      'network_issue_count': 1,
+      'subtitle_issue_count': 1,
+      'decoding_issue_count': 0,
+      'average_startup_ms': 2400,
+      'average_buffering_ms': 1700,
+      'average_watched_ms': 420000,
+    },
+    'by_provider': <Map<String, dynamic>>[
+      <String, dynamic>{
+        'provider_key': 'quickjs',
+        'report_count': 20,
+        'reporting_accounts': 11,
+        'average_startup_ms': 1800,
+        'average_buffering_ms': 900,
+        'total_errors': 2,
+      },
+    ],
+    'by_failure_category': <Map<String, dynamic>>[
+      <String, dynamic>{
+        'failure_category': 'buffering',
+        'report_count': 12,
+        'reporting_accounts': 10,
+        'average_startup_ms': 2000,
+        'average_buffering_ms': 2600,
+        'total_errors': 8,
+      },
+    ],
+    'by_version': <Map<String, dynamic>>[
+      <String, dynamic>{
+        'app_version': '2.4.0',
+        'app_build': '240',
+        'platform': 'android',
+        'report_count': 18,
+        'reporting_accounts': 11,
+        'average_startup_ms': 1900,
+        'average_buffering_ms': 800,
+        'total_errors': 2,
+      },
+    ],
+    'by_surface': <Map<String, dynamic>>[
+      <String, dynamic>{
+        'surface': 'mobile',
+        'report_count': 30,
+        'reporting_accounts': 12,
+        'average_startup_ms': 2200,
+        'average_buffering_ms': 1300,
+        'total_errors': 4,
+      },
+    ],
+    'by_platform': <Map<String, dynamic>>[
+      <String, dynamic>{
+        'platform': 'android',
+        'report_count': 28,
+        'reporting_accounts': 11,
+        'average_startup_ms': 2100,
+        'average_buffering_ms': 1200,
+        'total_errors': 3,
+      },
+    ],
+  };
+
   static const _userRecord = <String, dynamic>{
     'id': 7,
     'name': 'Sample User',
@@ -84,6 +158,12 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
   }
 
   dynamic _responseFor(String method, String path) {
+    if (method == 'GET' && path == 'admin/support/playback/overview') {
+      return {
+        'success': true,
+        'data': playbackDiagnostics,
+      };
+    }
     if (method == 'GET' && path == 'admin/system-health') {
       return {
         'success': true,
@@ -1681,6 +1761,127 @@ void main() {
         isTrue,
       );
       expect(harness.adapter.administrators, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+
+  testWidgets(
+    'Playback diagnostics page shows only the authorized aggregate API response',
+    (tester) async {
+      final harness = await _SurfaceHarness.create();
+      addTearDown(harness.dispose);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      harness.controller.session = const AdminSession(
+        id: 'support-reader',
+        displayName: 'Support Reader',
+        email: 'support-reader@example.test',
+        role: 'administrator',
+        permissions: {'support.playback.read'},
+      );
+      await _mountAtPhoneWidth(tester, harness);
+
+      await tester.tap(find.byTooltip('القائمة الجانبية'));
+      await _pumpFrames(tester, frames: 6);
+      final destination = find.text('تشخيص التشغيل');
+      await tester.ensureVisible(destination);
+      await tester.tap(destination);
+      await _pumpFrames(tester);
+
+      expect(find.byKey(const ValueKey('admin-playback-diagnostics-page')), findsOneWidget);
+      expect(find.text('50'), findsOneWidget);
+      expect(find.text('quickjs'), findsOneWidget);
+      expect(find.text('buffering'), findsOneWidget);
+      expect(find.text('2.4.0 · 240 · android'), findsOneWidget);
+      expect(
+        harness.adapter.requests.any(
+          (request) =>
+              request.method == 'GET' &&
+              request.path == 'admin/support/playback/overview' &&
+              request.query['days'] == 7,
+        ),
+        isTrue,
+      );
+      expect(find.textContaining('private-channel'), findsNothing);
+      expect(find.textContaining('tmdb'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Playback diagnostics hides metrics and groups when the backend suppresses a small cohort',
+    (tester) async {
+      final harness = await _SurfaceHarness.create();
+      addTearDown(harness.dispose);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      harness.controller.session = const AdminSession(
+        id: 'support-reader',
+        displayName: 'Support Reader',
+        email: 'support-reader@example.test',
+        role: 'administrator',
+        permissions: {'support.playback.read'},
+      );
+      harness.adapter.playbackDiagnostics = <String, dynamic>{
+        'generated_at': '2027-01-01T16:30:00Z',
+        'period_days': 7,
+        'minimum_cohort': 10,
+        'suppressed': true,
+        'summary': null,
+        'by_provider': <dynamic>[],
+        'by_failure_category': <dynamic>[],
+        'by_version': <dynamic>[],
+        'by_surface': <dynamic>[],
+        'by_platform': <dynamic>[],
+      };
+      await _mountAtPhoneWidth(tester, harness);
+
+      await tester.tap(find.byTooltip('القائمة الجانبية'));
+      await _pumpFrames(tester, frames: 6);
+      await tester.tap(find.text('تشخيص التشغيل'));
+      await _pumpFrames(tester);
+
+      expect(find.text('تم حجب النتائج لحماية الخصوصية'), findsOneWidget);
+      expect(find.text('50'), findsNothing);
+      expect(find.text('quickjs'), findsNothing);
+      expect(find.byKey(const ValueKey('admin-playback-diagnostics-page')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Playback diagnostics destination and API are unavailable without its dedicated permission',
+    (tester) async {
+      final harness = await _SurfaceHarness.create();
+      addTearDown(harness.dispose);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      harness.controller.session = const AdminSession(
+        id: 'basic-admin',
+        displayName: 'Basic Admin',
+        email: 'basic-admin@example.test',
+        role: 'administrator',
+        permissions: {'dashboard.read'},
+      );
+      await _mountAtPhoneWidth(tester, harness);
+
+      await tester.tap(find.byTooltip('القائمة الجانبية'));
+      await _pumpFrames(tester, frames: 6);
+      expect(find.text('تشخيص التشغيل'), findsNothing);
+      await expectLater(
+        harness.controller.loadResource(
+          'admin/support/playback/overview',
+          permission: 'support.playback.read',
+        ),
+        throwsA(isA<AdminApiException>()),
+      );
+      expect(
+        harness.adapter.requests.any(
+          (request) => request.path == 'admin/support/playback/overview',
+        ),
+        isFalse,
+      );
       expect(tester.takeException(), isNull);
     },
   );

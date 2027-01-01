@@ -34,3 +34,9 @@ Implement and test the privacy contract first:
 No Phase37 source code, migration, production deployment or telemetry destination change was made during this audit.
 
 See the companion specifications in each repository's `phases/` folder.
+
+## ADMIN implementation follow-up
+
+The dedicated Support & Playback Diagnostics destination now calls only the Backend aggregate endpoint and is gated by \`support.playback.read\`. The permission has been added to the ADMIN grant list. The page supports the 7-day and 30-day windows, displays only server-returned aggregate metrics, hides all aggregate values for suppressed cohorts, and provides explicit loading/empty/error/refresh states. Widget tests cover authorized, suppressed and permission-denied cases.
+
+This does not introduce support tickets, raw event browsing, account/device lookup or content-level diagnostics. CI and cross-repository acceptance remain open until the latest commits pass their required gates.

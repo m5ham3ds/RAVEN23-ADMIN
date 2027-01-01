@@ -1704,6 +1704,13 @@ class _AdminShellState extends State<_AdminShell> {
       icon: Icons.account_balance_wallet_outlined,
     ),
     _AdminDestination(
+      titleAr: 'تشخيص التشغيل',
+      titleEn: 'Playback diagnostics',
+      endpoint: 'admin/support/playback/overview',
+      permission: 'support.playback.read',
+      icon: Icons.query_stats_outlined,
+    ),
+    _AdminDestination(
       titleAr: 'المستخدمون',
       titleEn: 'Users',
       endpoint: 'admin/users',
@@ -1926,7 +1933,9 @@ class _AdminShellState extends State<_AdminShell> {
                     ? _AdminSystemHealthPage(controller: state)
                     : selected.endpoint == 'admin/billing/overview'
                         ? _AdminBillingPage(controller: state)
-                        : _AdminResourcePage(
+                        : selected.endpoint == 'admin/support/playback/overview'
+                            ? _AdminPlaybackDiagnosticsPage(controller: state)
+                            : _AdminResourcePage(
                     key: ValueKey(selected.endpoint),
                     title: _label(context, selected),
                     endpoint: selected.endpoint,
@@ -2676,6 +2685,433 @@ class _AdminSystemHealthPageState extends State<_AdminSystemHealthPage> {
   }
 }
 
+
+class _AdminPlaybackDiagnosticsPage extends StatefulWidget {
+  const _AdminPlaybackDiagnosticsPage({required this.controller});
+
+  final AdminAppController controller;
+
+  @override
+  State<_AdminPlaybackDiagnosticsPage> createState() =>
+      _AdminPlaybackDiagnosticsPageState();
+}
+
+class _AdminPlaybackDiagnosticsPageState
+    extends State<_AdminPlaybackDiagnosticsPage> {
+  int _days = 7;
+  late Future<Map<String, dynamic>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Map<String, dynamic> _map(Object? value) => value is Map
+      ? Map<String, dynamic>.from(value)
+      : <String, dynamic>{};
+
+  Future<Map<String, dynamic>> _load() async {
+    final response = await widget.controller.loadResource(
+      'admin/support/playback/overview',
+      permission: 'support.playback.read',
+      query: <String, dynamic>{'days': _days},
+    );
+    final root = _map(response);
+    final nested = _map(root['data']);
+    return nested.isEmpty ? root : nested;
+  }
+
+  Future<void> _refresh() async {
+    final request = _load();
+    setState(() => _future = request);
+    try {
+      await request;
+    } catch (_) {
+      // The FutureBuilder renders the refreshed request error.
+    }
+  }
+
+  List<Map<String, dynamic>> _rows(Map<String, dynamic> data, String key) {
+    final raw = data[key];
+    if (raw is! List) return <Map<String, dynamic>>[];
+    return raw.whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  String _number(Object? value) {
+    if (value is num) return value.toString();
+    return int.tryParse(value?.toString() ?? '')?.toString() ?? '—';
+  }
+
+  String _duration(Object? value) {
+    if (value is! num) return '—';
+    final seconds = value / 1000;
+    if (seconds < 10) return seconds.toStringAsFixed(1) + ' s';
+    return seconds.toStringAsFixed(0) + ' s';
+  }
+
+  String _date(Object? raw) {
+    final value = DateTime.tryParse(raw?.toString() ?? '');
+    return value == null ? '—' : value.toLocal().toString().split('.').first;
+  }
+
+  Widget _metric(
+    BuildContext context,
+    String arabic,
+    String english,
+    Object? value,
+    IconData icon, {
+    bool duration = false,
+  }) {
+    final display = duration ? _duration(value) : _number(value);
+    return SizedBox(
+      width: 138,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(13),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: _accent, size: 20),
+              const SizedBox(height: 9),
+              Text(
+                display,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                adminText(context, arabic, english),
+                style: const TextStyle(color: _muted, fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _groupTitle(Map<String, dynamic> row, String dimension) {
+    switch (dimension) {
+      case 'by_provider':
+        return row['provider_key']?.toString() ?? 'other';
+      case 'by_failure_category':
+        return row['failure_category']?.toString() ?? 'other';
+      case 'by_surface':
+        return row['surface']?.toString() ?? 'other';
+      case 'by_platform':
+        return row['platform']?.toString() ?? 'other';
+      case 'by_version':
+        final version = row['app_version']?.toString() ?? 'unknown';
+        final build = row['app_build']?.toString() ?? 'unknown';
+        final platform = row['platform']?.toString() ?? 'other';
+        return version + ' · ' + build + ' · ' + platform;
+      default:
+        return '—';
+    }
+  }
+
+  Widget _breakdown(
+    BuildContext context, {
+    required String arabic,
+    required String english,
+    required List<Map<String, dynamic>> rows,
+    required String dimension,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 16),
+        Text(
+          adminText(context, arabic, english),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 8),
+        if (rows.isEmpty)
+          _EmptyState(
+            icon: Icons.bar_chart_outlined,
+            title: adminText(context, 'لا توجد مجموعات متاحة', 'No grouped results'),
+            detail: adminText(
+              context,
+              'لا توجد مجموعة اجتازت حد الخصوصية في هذه الفترة.',
+              'No group met the privacy threshold for this period.',
+            ),
+          )
+        else
+          for (final row in rows)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(13),
+                child: Row(
+                  children: [
+                    const Icon(Icons.analytics_outlined, color: _accent),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _groupTitle(row, dimension),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            adminText(context, 'التقارير', 'Reports') +
+                                ': ' +
+                                _number(row['report_count']) +
+                                ' · ' +
+                                adminText(context, 'الحسابات المشاركة', 'Reporting accounts') +
+                                ': ' +
+                                _number(row['reporting_accounts']),
+                            style: const TextStyle(color: _muted, fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          _number(row['total_errors']),
+                          style: const TextStyle(fontWeight: FontWeight.w900),
+                        ),
+                        Text(
+                          adminText(context, 'أخطاء', 'Errors'),
+                          style: const TextStyle(color: _muted, fontSize: 10),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+      ],
+    );
+  }
+
+  Widget _privacySuppressed(BuildContext context, Map<String, dynamic> data) {
+    final minimum = data['minimum_cohort'] is num
+        ? (data['minimum_cohort'] as num).toInt()
+        : 10;
+    return _EmptyState(
+      icon: Icons.shield_outlined,
+      title: adminText(context, 'تم حجب النتائج لحماية الخصوصية', 'Results suppressed for privacy'),
+      detail: adminText(
+        context,
+        'لم تصل هذه الفترة إلى الحد الأدنى البالغ ' + minimum.toString() +
+            ' حسابات مشاركة مختلفة. لن نعرض أعدادًا أو مجموعات قد تكشف عينة صغيرة.',
+        'This period has not reached the minimum of ' + minimum.toString() +
+            ' distinct reporting accounts. Counts and groups that could reveal a small cohort are hidden.',
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context, Map<String, dynamic> data) {
+    final suppressed = data['suppressed'] == true;
+    final summary = _map(data['summary']);
+    final generatedAt = _date(data['generated_at']);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                adminText(context, 'الفترة: ', 'Period: ') + _days.toString() +
+                    adminText(context, ' يومًا', ' days'),
+                style: const TextStyle(color: _muted, fontSize: 12),
+              ),
+            ),
+            Text(
+              adminText(context, 'آخر تجميع: ', 'Generated: ') + generatedAt,
+              style: const TextStyle(color: _muted, fontSize: 10),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (suppressed)
+          _privacySuppressed(context, data)
+        else if (summary.isEmpty)
+          _EmptyState(
+            icon: Icons.query_stats_outlined,
+            title: adminText(context, 'لا توجد تقارير بعد', 'No reports yet'),
+            detail: adminText(
+              context,
+              'لم تصل تقارير تشخيص التشغيل إلى الخادم خلال هذه الفترة.',
+              'No playback diagnostic reports were received during this period.',
+            ),
+          )
+        else ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _metric(context, 'التقارير', 'Reports', summary['report_count'], Icons.assessment_outlined),
+              _metric(context, 'الحسابات المشاركة', 'Reporting accounts', summary['reporting_accounts'], Icons.people_outline),
+              _metric(context, 'فشل البدء', 'Failed starts', summary['failed_start_count'], Icons.play_disabled_outlined),
+              _metric(context, 'أخطاء التشغيل', 'Playback errors', summary['playback_error_count'], Icons.error_outline),
+              _metric(context, 'مشكلات التخزين المؤقت', 'Buffering issues', summary['buffering_issue_count'], Icons.hourglass_bottom),
+              _metric(context, 'البداية البطيئة', 'Slow starts', summary['slow_start_count'], Icons.timer_outlined),
+              _metric(context, 'أخطاء الترجمة', 'Subtitle failures', summary['subtitle_issue_count'], Icons.subtitles_outlined),
+              _metric(context, 'أخطاء فك الترميز', 'Decoding failures', summary['decoding_issue_count'], Icons.memory_outlined),
+              _metric(context, 'متوسط بدء التشغيل', 'Average startup', summary['average_startup_ms'], Icons.speed, duration: true),
+              _metric(context, 'متوسط التخزين المؤقت', 'Average buffering', summary['average_buffering_ms'], Icons.hourglass_empty, duration: true),
+            ],
+          ),
+          _breakdown(
+            context,
+            arabic: 'حسب مزود التشغيل',
+            english: 'By provider',
+            rows: _rows(data, 'by_provider'),
+            dimension: 'by_provider',
+          ),
+          _breakdown(
+            context,
+            arabic: 'حسب فئة الفشل',
+            english: 'By failure category',
+            rows: _rows(data, 'by_failure_category'),
+            dimension: 'by_failure_category',
+          ),
+          _breakdown(
+            context,
+            arabic: 'حسب إصدار التطبيق والبناء',
+            english: 'By app version and build',
+            rows: _rows(data, 'by_version'),
+            dimension: 'by_version',
+          ),
+          _breakdown(
+            context,
+            arabic: 'حسب واجهة التشغيل',
+            english: 'By playback surface',
+            rows: _rows(data, 'by_surface'),
+            dimension: 'by_surface',
+          ),
+          _breakdown(
+            context,
+            arabic: 'حسب المنصة',
+            english: 'By platform',
+            rows: _rows(data, 'by_platform'),
+            dimension: 'by_platform',
+          ),
+        ],
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      color: _accent,
+      child: FutureBuilder<Map<String, dynamic>>(
+        key: ObjectKey(_future),
+        future: _future,
+        builder: (context, snapshot) {
+          return ListView(
+            key: const ValueKey('admin-playback-diagnostics-page'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 36),
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          adminText(context, 'تشخيص التشغيل', 'Playback diagnostics'),
+                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          adminText(
+                            context,
+                            'مؤشرات مجمّعة لتحسين استقرار المشغل. لا تعرض الصفحة سجلات مستخدمين أو محتوى خامًا.',
+                            'Aggregate reliability metrics only. No user-level or raw content records are displayed.',
+                          ),
+                          style: const TextStyle(color: _muted, height: 1.4),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: adminText(context, 'تحديث التقارير', 'Refresh diagnostics'),
+                    onPressed: snapshot.connectionState == ConnectionState.waiting
+                        ? null
+                        : _refresh,
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<int>(
+                key: const ValueKey('admin-playback-diagnostics-days'),
+                initialValue: _days,
+                decoration: InputDecoration(
+                  labelText: adminText(context, 'الفترة', 'Period'),
+                  isDense: true,
+                ),
+                items: [
+                  DropdownMenuItem(
+                    value: 7,
+                    child: Text(adminText(context, 'آخر 7 أيام', 'Last 7 days')),
+                  ),
+                  DropdownMenuItem(
+                    value: 30,
+                    child: Text(adminText(context, 'آخر 30 يومًا', 'Last 30 days')),
+                  ),
+                ],
+                onChanged: snapshot.connectionState == ConnectionState.waiting
+                    ? null
+                    : (value) {
+                        if (value == null) return;
+                        setState(() {
+                          _days = value;
+                          _future = _load();
+                        });
+                      },
+              ),
+              const SizedBox(height: 14),
+              if (snapshot.connectionState == ConnectionState.waiting)
+                const Padding(
+                  padding: EdgeInsets.all(44),
+                  child: Center(
+                    child: CircularProgressIndicator(color: _accent),
+                  ),
+                )
+              else if (snapshot.hasError)
+                _EmptyState(
+                  icon: Icons.cloud_off_outlined,
+                  title: adminText(context, 'تعذر تحميل التقارير', 'Could not load diagnostics'),
+                  detail: snapshot.error.toString(),
+                )
+              else if (snapshot.hasData)
+                _content(context, snapshot.data!)
+              else
+                _EmptyState(
+                  icon: Icons.query_stats_outlined,
+                  title: adminText(context, 'لا توجد بيانات', 'No data'),
+                  detail: adminText(context, 'لم يُرجع الخادم ملخصًا صالحًا.', 'The backend did not return a valid aggregate.'),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
 class _AdminBillingPage extends StatefulWidget {
   const _AdminBillingPage({required this.controller});
 
@@ -3253,6 +3689,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     'audit.read',
     'system.health.read',
     'billing.read',
+    'support.playback.read',
   ];
 
   @override

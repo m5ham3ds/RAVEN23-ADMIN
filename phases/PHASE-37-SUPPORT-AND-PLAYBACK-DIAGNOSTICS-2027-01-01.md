@@ -1,6 +1,6 @@
 # Phase37 — Support & Playback Diagnostics
 
-- **Status:** IN_PROGRESS — cross-repository source audit and privacy/data-contract design only.
+- **Status:** IN_PROGRESS — client consent/runtime and Backend ingest are implemented; ADMIN aggregate-only page and permission-gated widget tests have now been added. Final CI and cross-repository verification remain pending.
 - **Date:** 1 January 2027.
 - **Repositories:** RAVEN23-ADMIN, RAVEN23-BACKEND and RAVEN23.
 - **Previous accepted phase:** Phase36 Billing & Finance.
@@ -93,3 +93,24 @@ No user directory search, content title, channel identifier, individual event vi
 ## Current phase decision
 
 Phase37 is opened as an audit/specification phase. No runtime telemetry is being re-routed yet. Do not create Backend tables or ADMIN widgets until the client consent and exact allow-list are implemented and tested together.
+
+## ADMIN aggregate page implementation
+
+- Added a dedicated **Support & Playback Diagnostics** navigation destination keyed to \`support.playback.read\`. The destination is omitted for administrators without that grant and does not alter the mobile primary bottom-navigation set.
+- Added the dedicated permission to the UI grantable-permissions list; the Backend's existing administrator permission catalog and route middleware already recognize/enforce it independently.
+- The screen reads only \`admin/support/playback/overview\` for a selected 7- or 30-day window. It renders the backend's report/account summary, start/playback/buffering/subtitle/decode counts, average startup/buffering times, and provider/failure/version/build/surface/platform aggregates.
+- No raw event, account, device, title, TMDB, channel, URL, token, free-text or stack-trace view exists.
+- When the Backend marks a period as suppressed, the screen shows only the privacy notice and minimum threshold; summary metrics and grouped values remain hidden.
+- Tests cover an authorized aggregate response, a suppressed cohort, and a non-owner administrator lacking the dedicated permission (no navigation destination and no HTTP call).
+- Loading, empty, error and refresh states are present and are driven only by server responses.
+
+## ADMIN acceptance gate status
+
+- [x] Dedicated destination guarded by \`support.playback.read\`.
+- [x] Permission available in the ADMIN grant UI.
+- [x] Aggregate-only page; no event-level or user-level detail.
+- [x] Suppressed cohorts hide all counts and groups.
+- [x] Widget tests for authorized, suppressed and denied states added.
+- [ ] ADMIN Android Analyze, widget tests, ARM64/package/signature CI must pass on the implementation commit.
+- [ ] Backend and RAVEN23 CI on their latest fixes must pass.
+- [ ] Cross-repository HTTP acceptance and deployed migration/configuration evidence remain pending.
