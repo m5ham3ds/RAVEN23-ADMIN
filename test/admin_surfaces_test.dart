@@ -69,6 +69,26 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
         'total_errors': 2,
       },
     ],
+    'by_media_type': <Map<String, dynamic>>[
+      <String, dynamic>{
+        'media_type': 'tv',
+        'report_count': 24,
+        'reporting_accounts': 11,
+        'average_startup_ms': 1900,
+        'average_buffering_ms': 1000,
+        'total_errors': 3,
+      },
+    ],
+    'by_network_class': <Map<String, dynamic>>[
+      <String, dynamic>{
+        'network_class': 'wifi',
+        'report_count': 35,
+        'reporting_accounts': 12,
+        'average_startup_ms': 2100,
+        'average_buffering_ms': 1100,
+        'total_errors': 4,
+      },
+    ],
     'by_failure_category': <Map<String, dynamic>>[
       <String, dynamic>{
         'failure_category': 'buffering',
@@ -1800,6 +1820,8 @@ void main() {
       expect(find.text('50'), findsOneWidget);
       expect(find.text('quickjs'), findsOneWidget);
       expect(find.text('buffering'), findsOneWidget);
+      expect(find.text('tv'), findsOneWidget);
+      expect(find.text('wifi'), findsOneWidget);
       expect(find.text('2.4.0 · 240 · android'), findsOneWidget);
       expect(
         harness.adapter.requests.any(

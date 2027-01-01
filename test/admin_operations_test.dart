@@ -269,7 +269,12 @@ void main() {
       );
       await controller.updateAdministratorPermissions(
         membershipId: '22',
-        permissions: ['users.read', 'audit.read', 'system.health.read'],
+        permissions: [
+          'users.read',
+          'audit.read',
+          'system.health.read',
+          'support.playback.read',
+        ],
       );
       await controller.revokeAdministrator('22');
       await controller.createRelease(
@@ -329,7 +334,12 @@ void main() {
         'email': 'operator@example.test',
         'permissions': ['users.read', 'audit.read'],
       });
-      expect(_requestBody(requests[1])['permissions'], ['users.read', 'audit.read', 'system.health.read']);
+      expect(_requestBody(requests[1])['permissions'], [
+        'users.read',
+        'audit.read',
+        'system.health.read',
+        'support.playback.read',
+      ]);
       expect(_requestBody(requests[3]), {
         'platform': 'android',
         'channel': 'stable',

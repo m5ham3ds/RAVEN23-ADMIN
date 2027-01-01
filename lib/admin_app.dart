@@ -913,6 +913,7 @@ class AdminAppController extends ChangeNotifier {
       'config.read', 'config.write', 'config.publish', 'system.maintenance', 'admins.read',
       'admins.invite', 'admins.update_permissions', 'admins.revoke',
       'audit.read', 'system.health.read', 'billing.read',
+      'support.playback.read',
     };
     final selected = permissions.toSet();
     if (membershipId.trim().isEmpty || selected.isEmpty ||
@@ -2809,6 +2810,10 @@ class _AdminPlaybackDiagnosticsPageState
         return row['provider_key']?.toString() ?? 'other';
       case 'by_failure_category':
         return row['failure_category']?.toString() ?? 'other';
+      case 'by_media_type':
+        return row['media_type']?.toString() ?? 'other';
+      case 'by_network_class':
+        return row['network_class']?.toString() ?? 'unknown';
       case 'by_surface':
         return row['surface']?.toString() ?? 'other';
       case 'by_platform':
@@ -2976,8 +2981,11 @@ class _AdminPlaybackDiagnosticsPageState
               _metric(context, 'البداية البطيئة', 'Slow starts', summary['slow_start_count'], Icons.timer_outlined),
               _metric(context, 'أخطاء الترجمة', 'Subtitle failures', summary['subtitle_issue_count'], Icons.subtitles_outlined),
               _metric(context, 'أخطاء فك الترميز', 'Decoding failures', summary['decoding_issue_count'], Icons.memory_outlined),
+              _metric(context, 'مشكلات مزود التشغيل', 'Provider issues', summary['provider_issue_count'], Icons.extension_outlined),
+              _metric(context, 'مشكلات الشبكة', 'Network issues', summary['network_issue_count'], Icons.wifi_off_outlined),
               _metric(context, 'متوسط بدء التشغيل', 'Average startup', summary['average_startup_ms'], Icons.speed, duration: true),
               _metric(context, 'متوسط التخزين المؤقت', 'Average buffering', summary['average_buffering_ms'], Icons.hourglass_empty, duration: true),
+              _metric(context, 'متوسط وقت المشاهدة', 'Average watched time', summary['average_watched_ms'], Icons.schedule_outlined, duration: true),
             ],
           ),
           _breakdown(
@@ -2993,6 +3001,20 @@ class _AdminPlaybackDiagnosticsPageState
             english: 'By failure category',
             rows: _rows(data, 'by_failure_category'),
             dimension: 'by_failure_category',
+          ),
+          _breakdown(
+            context,
+            arabic: 'حسب نوع المحتوى',
+            english: 'By media type',
+            rows: _rows(data, 'by_media_type'),
+            dimension: 'by_media_type',
+          ),
+          _breakdown(
+            context,
+            arabic: 'حسب نوع الشبكة',
+            english: 'By network class',
+            rows: _rows(data, 'by_network_class'),
+            dimension: 'by_network_class',
           ),
           _breakdown(
             context,
