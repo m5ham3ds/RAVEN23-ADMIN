@@ -6239,7 +6239,7 @@ class _AdminSupportTicketsPageState extends State<_AdminSupportTicketsPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                ${ticket['reference'] ?? ''} · ${ticket['customer'] is Map ? ticket['customer']['email'] ?? '' : ''},
+                                "${ticket['reference'] ?? ''} · ${ticket['customer'] is Map ? ticket['customer']['email'] ?? '' : ''}",
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -6419,7 +6419,7 @@ class _AdminSupportTicketDialogState extends State<_AdminSupportTicketDialog> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  ${data['reference'] ?? ''} · ${data['subject'] ?? ''},
+                  "${data['reference'] ?? ''} · ${data['subject'] ?? ''}",
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 6),
