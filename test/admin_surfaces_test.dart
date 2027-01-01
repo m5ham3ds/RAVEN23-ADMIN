@@ -983,7 +983,9 @@ void main() {
       expect(find.byKey(const ValueKey('admin-billing-wallets-tab')), findsOneWidget);
       expect(find.text('Sample User'), findsOneWidget);
 
-      await tester.tap(find.text('Plus'));
+      final plusTab = find.widgetWithText(Tab, 'Plus');
+      await tester.ensureVisible(plusTab);
+      await tester.tap(plusTab);
       await _pumpFrames(tester);
       expect(find.byKey(const ValueKey('admin-billing-plus-tab')), findsOneWidget);
       expect(find.text('سجل أحداث الاشتراك'), findsOneWidget);
