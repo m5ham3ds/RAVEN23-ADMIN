@@ -911,7 +911,8 @@ class AdminAppController extends ChangeNotifier {
       'releases.read', 'releases.publish', 'releases.block', 'releases.restore',
       'releases.delete',
       'config.read', 'config.write', 'config.publish', 'system.maintenance', 'admins.read',
-      'admins.invite', 'admins.update_permissions', 'admins.revoke', 'audit.read',
+      'admins.invite', 'admins.update_permissions', 'admins.revoke',
+      'audit.read', 'system.health.read',
     };
     final selected = permissions.toSet();
     if (membershipId.trim().isEmpty || selected.isEmpty ||
@@ -1689,6 +1690,13 @@ class _AdminShellState extends State<_AdminShell> {
       icon: Icons.dashboard_outlined,
     ),
     _AdminDestination(
+      titleAr: 'صحة النظام',
+      titleEn: 'System Health',
+      endpoint: 'admin/system-health',
+      permission: 'system.health.read',
+      icon: Icons.monitor_heart_outlined,
+    ),
+    _AdminDestination(
       titleAr: 'المستخدمون',
       titleEn: 'Users',
       endpoint: 'admin/users',
@@ -1907,7 +1915,9 @@ class _AdminShellState extends State<_AdminShell> {
           Expanded(
             child: selected.endpoint == 'local/settings'
                 ? const _AdminSettingsPage()
-                : _AdminResourcePage(
+                : selected.endpoint == 'admin/system-health'
+                    ? _AdminSystemHealthPage(controller: state)
+                    : _AdminResourcePage(
                     key: ValueKey(selected.endpoint),
                     title: _label(context, selected),
                     endpoint: selected.endpoint,
@@ -2341,6 +2351,316 @@ class _AdminSettingsPage extends StatelessWidget {
   }
 }
 
+
+class _AdminSystemHealthPage extends StatefulWidget {
+  const _AdminSystemHealthPage({required this.controller});
+
+  final AdminAppController controller;
+
+  @override
+  State<_AdminSystemHealthPage> createState() => _AdminSystemHealthPageState();
+}
+
+class _AdminSystemHealthPageState extends State<_AdminSystemHealthPage> {
+  late Future<dynamic> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Future<dynamic> _load() => widget.controller.loadResource(
+        'admin/system-health',
+        permission: 'system.health.read',
+      );
+
+  Future<void> _refresh() async {
+    final request = _load();
+    setState(() => _future = request);
+    try {
+      await request;
+    } catch (_) {
+      // The FutureBuilder presents the current request error.
+    }
+  }
+
+  Color _statusColor(String status) => switch (status) {
+        'healthy' => const Color(0xFF45C486),
+        'degraded' => const Color(0xFFE5AE4B),
+        'critical' => const Color(0xFFFF5555),
+        'disabled' => const Color(0xFF9B9B9B),
+        'not_applicable' => const Color(0xFF9B9B9B),
+        _ => const Color(0xFF6FA7E8),
+      };
+
+  String _statusLabel(BuildContext context, String status) =>
+      switch (status) {
+        'healthy' => adminText(context, 'سليم', 'Healthy'),
+        'degraded' => adminText(context, 'متدهور', 'Degraded'),
+        'critical' => adminText(context, 'حرج', 'Critical'),
+        'disabled' => adminText(context, 'معطل', 'Disabled'),
+        'not_applicable' => adminText(context, 'غير مطلوب', 'Not applicable'),
+        _ => adminText(context, 'غير مقاس', 'Unmeasured'),
+      };
+
+  String _metricLabel(BuildContext context, String key) {
+    const names = {
+      'connected': ('الاتصال', 'Connected'),
+      'ready': ('الجاهزية', 'Ready'),
+      'driver': ('المشغل', 'Driver'),
+      'pending_jobs': ('المهام المنتظرة', 'Pending jobs'),
+      'failed_jobs': ('المهام الفاشلة', 'Failed jobs'),
+      'oldest_pending_at': ('أقدم مهمة منتظرة', 'Oldest pending'),
+      'pending': ('قيد الانتظار', 'Pending'),
+      'processing': ('قيد المعالجة', 'Processing'),
+      'sent': ('تم الإرسال', 'Sent'),
+      'failed': ('فشل', 'Failed'),
+      'enabled': ('التفعيل', 'Enabled'),
+      'provider': ('المزود', 'Provider'),
+      'dispatch_driver': ('مسار الإرسال', 'Dispatch driver'),
+      'missing_requirements': ('متطلبات ناقصة', 'Missing requirements'),
+    };
+    final pair = names[key];
+    return pair == null
+        ? key.replaceAll('_', ' ')
+        : adminText(context, pair.$1, pair.$2);
+  }
+
+  String _metricValue(Object? value) {
+    if (value == null) return '—';
+    if (value is bool) return value ? 'Yes' : 'No';
+    if (value is List) {
+      return value.isEmpty ? '—' : value.map((item) => item.toString()).join(', ');
+    }
+    return value.toString();
+  }
+
+  String _checkTitle(BuildContext context, String key) {
+    const names = {
+      'application': ('واجهة الإدارة', 'ADMIN API'),
+      'database': ('قاعدة البيانات', 'Database'),
+      'schema': ('مخطط قاعدة البيانات', 'Database schema'),
+      'cache': ('التخزين المؤقت', 'Cache store'),
+      'queue': ('طابور المهام', 'Queue'),
+      'queue_worker': ('عامل الطابور', 'Queue worker'),
+      'scheduler': ('المهام المجدولة', 'Scheduler'),
+      'notifications': ('نظام الإشعارات', 'Notification outbox'),
+      'push': ('الإشعارات الفورية FCM', 'FCM Push'),
+      'external_services': ('الخدمات الخارجية', 'External services'),
+    };
+    final pair = names[key];
+    if (pair == null) return key.replaceAll('_', ' ');
+    return adminText(context, pair.$1, pair.$2);
+  }
+
+  Widget _statusPill(BuildContext context, String status) {
+    final color = _statusColor(status);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
+      ),
+      child: Text(
+        _statusLabel(context, status),
+        style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+
+  Widget _checkCard(BuildContext context, Map<String, dynamic> check) {
+    final key = check['key']?.toString() ?? 'unknown';
+    final status = check['status']?.toString() ?? 'unmeasured';
+    final summary = check['summary']?.toString() ?? '';
+    final rawMetrics = check['metrics'];
+    final metrics = rawMetrics is Map
+        ? Map<String, dynamic>.from(rawMetrics)
+        : <String, dynamic>{};
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    _checkTitle(context, key),
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _statusPill(context, status),
+              ],
+            ),
+            if (summary.isNotEmpty) ...[
+              const SizedBox(height: 9),
+              Text(summary, style: const TextStyle(color: _muted, height: 1.4)),
+            ],
+            if (metrics.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              const Divider(height: 1, color: _outline),
+              const SizedBox(height: 9),
+              for (final entry in metrics.entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _metricLabel(context, entry.key),
+                          style: const TextStyle(color: _muted, fontSize: 12),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          _metricValue(entry.value),
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _errorState(BuildContext context, Object? error) => _EmptyState(
+        icon: Icons.cloud_off_outlined,
+        title: adminText(context, 'تعذر تحميل صحة النظام', 'Could not load system health'),
+        detail: error?.toString() ?? adminText(context, 'خطأ غير معروف', 'Unknown error'),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      color: _accent,
+      child: FutureBuilder<dynamic>(
+        key: ObjectKey(_future),
+        future: _future,
+        builder: (context, snapshot) {
+          final raw = snapshot.data;
+          final envelope = raw is Map ? raw : const <String, dynamic>{};
+          final data = envelope['data'] is Map
+              ? Map<String, dynamic>.from(envelope['data'] as Map)
+              : <String, dynamic>{};
+          final checksRaw = data['checks'];
+          final checks = checksRaw is List
+              ? checksRaw
+                  .whereType<Map>()
+                  .map((item) => Map<String, dynamic>.from(item))
+                  .toList()
+              : <Map<String, dynamic>>[];
+          final overall = data['overall_status']?.toString() ?? 'unmeasured';
+          final generatedAt = data['generated_at']?.toString() ?? '';
+
+          return ListView(
+            key: const ValueKey('admin-system-health-page'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          adminText(context, 'صحة النظام', 'System Health'),
+                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          adminText(
+                            context,
+                            'مراقبة تعتمد على فحوصات فعلية من الخادم.',
+                            'Monitoring based on measured server-side checks.',
+                          ),
+                          style: const TextStyle(color: _muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: adminText(context, 'تحديث صحة النظام', 'Refresh system health'),
+                    onPressed: snapshot.connectionState == ConnectionState.waiting
+                        ? null
+                        : _refresh,
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
+              ),
+              if (generatedAt.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  '${adminText(context, 'آخر فحص', 'Last check')}: $generatedAt',
+                  style: const TextStyle(color: _muted, fontSize: 11),
+                ),
+              ],
+              const SizedBox(height: 16),
+              if (snapshot.connectionState == ConnectionState.waiting)
+                const Padding(
+                  padding: EdgeInsets.all(36),
+                  child: Center(child: CircularProgressIndicator(color: _accent)),
+                )
+              else if (snapshot.hasError)
+                _errorState(context, snapshot.error)
+              else ...[
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            adminText(context, 'الحالة العامة', 'Overall status'),
+                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        _statusPill(context, overall),
+                      ],
+                    ),
+                  ),
+                ),
+                if (checks.isEmpty)
+                  _EmptyState(
+                    icon: Icons.monitor_heart_outlined,
+                    title: adminText(context, 'لا توجد نتائج فحص', 'No health checks returned'),
+                    detail: adminText(
+                      context,
+                      'لم يُرجع الخادم قائمة فحوصات صالحة.',
+                      'The backend did not return a valid check list.',
+                    ),
+                  )
+                else
+                  for (final check in checks) _checkCard(context, check),
+                const SizedBox(height: 8),
+                const _Notice(
+                  text: 'العناصر المعروضة كغير مقاسة لا تملك حالياً نبضاً أو مقياساً موثوقاً. لا يعني ذلك أنها سليمة أو متوقفة.',
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
 class _AdminResourcePage extends StatefulWidget {
   const _AdminResourcePage({
     required this.title,
@@ -2409,6 +2729,7 @@ class _AdminResourcePageState extends State<_AdminResourcePage> {
     'admins.update_permissions',
     'admins.revoke',
     'audit.read',
+    'system.health.read',
   ];
 
   @override

@@ -84,6 +84,47 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
   }
 
   dynamic _responseFor(String method, String path) {
+    if (method == 'GET' && path == 'admin/system-health') {
+      return {
+        'success': true,
+        'data': {
+          'overall_status': 'degraded',
+          'generated_at': '2027-01-01T16:30:00Z',
+          'checks': [
+            {
+              'key': 'application',
+              'status': 'healthy',
+              'summary': 'The protected ADMIN API request is being served.',
+              'metrics': <String, dynamic>{},
+            },
+            {
+              'key': 'queue_worker',
+              'status': 'unmeasured',
+              'summary': 'No worker-heartbeat contract is configured.',
+              'metrics': <String, dynamic>{},
+            },
+            {
+              'key': 'scheduler',
+              'status': 'unmeasured',
+              'summary': 'No scheduler heartbeat is configured.',
+              'metrics': <String, dynamic>{},
+            },
+            {
+              'key': 'push',
+              'status': 'disabled',
+              'summary': 'Push delivery is disabled.',
+              'metrics': {'enabled': false, 'ready': false, 'provider': 'none'},
+            },
+            {
+              'key': 'external_services',
+              'status': 'unmeasured',
+              'summary': 'No external health probes are configured.',
+              'metrics': <String, dynamic>{},
+            },
+          ],
+        },
+      };
+    }
     if (method == 'GET' && path == 'admin/overview') {
       return {
         'success': true,
@@ -739,6 +780,49 @@ void main() {
               request.path == 'admin/devices/$deviceId/block',
         ),
         isEmpty,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+
+  testWidgets(
+    'System Health presents measured, disabled and unmeasured checks and refreshes',
+    (tester) async {
+      final harness = await _SurfaceHarness.create();
+      addTearDown(harness.dispose);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await _mountAtPhoneWidth(tester, harness);
+
+      await tester.tap(find.byTooltip('القائمة الجانبية'));
+      await _pumpFrames(tester);
+      await tester.tap(find.text('صحة النظام'));
+      await _pumpFrames(tester);
+
+      expect(find.byKey(const ValueKey('admin-system-health-page')), findsOneWidget);
+      expect(find.text('الحالة العامة'), findsOneWidget);
+      expect(find.text('غير مقاس'), findsWidgets);
+      expect(find.text('معطل'), findsOneWidget);
+      expect(
+        harness.adapter.requests.where(
+          (request) =>
+              request.method == 'GET' &&
+              request.path == 'admin/system-health',
+        ),
+        hasLength(1),
+      );
+
+      await tester.tap(find.byTooltip('تحديث صحة النظام'));
+      await _pumpFrames(tester);
+
+      expect(
+        harness.adapter.requests.where(
+          (request) =>
+              request.method == 'GET' &&
+              request.path == 'admin/system-health',
+        ),
+        hasLength(2),
       );
       expect(tester.takeException(), isNull);
     },
