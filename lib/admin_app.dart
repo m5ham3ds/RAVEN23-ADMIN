@@ -2748,8 +2748,8 @@ class _AdminPlaybackDiagnosticsPageState
   String _duration(Object? value) {
     if (value is! num) return '—';
     final seconds = value / 1000;
-    if (seconds < 10) return seconds.toStringAsFixed(1) + ' s';
-    return seconds.toStringAsFixed(0) + ' s';
+    final formatted = seconds.toStringAsFixed(seconds < 10 ? 1 : 0);
+    return '$formatted s';
   }
 
   String _date(Object? raw) {
@@ -2809,10 +2809,19 @@ class _AdminPlaybackDiagnosticsPageState
         final version = row['app_version']?.toString() ?? 'unknown';
         final build = row['app_build']?.toString() ?? 'unknown';
         final platform = row['platform']?.toString() ?? 'other';
-        return version + ' · ' + build + ' · ' + platform;
+        return '$version · $build · $platform';
       default:
         return '—';
     }
+  }
+
+  String _groupSummary(BuildContext context, Map<String, dynamic> row) {
+    final reportLabel = adminText(context, 'التقارير', 'Reports');
+    final reportCount = _number(row['report_count']);
+    final accountsLabel =
+        adminText(context, 'الحسابات المشاركة', 'Reporting accounts');
+    final accountCount = _number(row['reporting_accounts']);
+    return '$reportLabel: $reportCount · $accountsLabel: $accountCount';
   }
 
   Widget _breakdown(
@@ -2862,13 +2871,7 @@ class _AdminPlaybackDiagnosticsPageState
                           ),
                           const SizedBox(height: 5),
                           Text(
-                            adminText(context, 'التقارير', 'Reports') +
-                                ': ' +
-                                _number(row['report_count']) +
-                                ' · ' +
-                                adminText(context, 'الحسابات المشاركة', 'Reporting accounts') +
-                                ': ' +
-                                _number(row['reporting_accounts']),
+                            _groupSummary(context, row),
                             style: const TextStyle(color: _muted, fontSize: 11),
                           ),
                         ],
@@ -2900,15 +2903,14 @@ class _AdminPlaybackDiagnosticsPageState
     final minimum = data['minimum_cohort'] is num
         ? (data['minimum_cohort'] as num).toInt()
         : 10;
+    final minimumLabel = minimum.toString();
     return _EmptyState(
       icon: Icons.shield_outlined,
       title: adminText(context, 'تم حجب النتائج لحماية الخصوصية', 'Results suppressed for privacy'),
       detail: adminText(
         context,
-        'لم تصل هذه الفترة إلى الحد الأدنى البالغ ' + minimum.toString() +
-            ' حسابات مشاركة مختلفة. لن نعرض أعدادًا أو مجموعات قد تكشف عينة صغيرة.',
-        'This period has not reached the minimum of ' + minimum.toString() +
-            ' distinct reporting accounts. Counts and groups that could reveal a small cohort are hidden.',
+        'لم تصل هذه الفترة إلى الحد الأدنى البالغ $minimumLabel حسابات مشاركة مختلفة. لن نعرض أعدادًا أو مجموعات قد تكشف عينة صغيرة.',
+        'This period has not reached the minimum of $minimumLabel distinct reporting accounts. Counts and groups that could reveal a small cohort are hidden.',
       ),
     );
   }
@@ -2917,6 +2919,10 @@ class _AdminPlaybackDiagnosticsPageState
     final suppressed = data['suppressed'] == true;
     final summary = _map(data['summary']);
     final generatedAt = _date(data['generated_at']);
+    final periodLabel = adminText(context, 'الفترة:', 'Period:');
+    final periodDays = _days;
+    final dayUnit = adminText(context, 'يومًا', 'days');
+    final generatedLabel = adminText(context, 'آخر تجميع:', 'Generated:');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2925,13 +2931,12 @@ class _AdminPlaybackDiagnosticsPageState
           children: [
             Expanded(
               child: Text(
-                adminText(context, 'الفترة: ', 'Period: ') + _days.toString() +
-                    adminText(context, ' يومًا', ' days'),
+                '$periodLabel $periodDays $dayUnit',
                 style: const TextStyle(color: _muted, fontSize: 12),
               ),
             ),
             Text(
-              adminText(context, 'آخر تجميع: ', 'Generated: ') + generatedAt,
+              '$generatedLabel $generatedAt',
               style: const TextStyle(color: _muted, fontSize: 10),
             ),
           ],
