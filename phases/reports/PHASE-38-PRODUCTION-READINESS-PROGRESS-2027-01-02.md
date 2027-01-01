@@ -5,11 +5,11 @@
 
 ## Repository and CI audit
 
-- ADMIN audited head: `c998c9b0efcd7bcdd0062d21c1a57c8b435976d7`; Android CI #198: SUCCESS.
+- ADMIN feature-code head: `c998c9b0efcd7bcdd0062d21c1a57c8b435976d7`; Android CI #198: SUCCESS. Phase38 docs-sync head `a9b159f7531875795a45dd98b89f094d381874be`; Android CI #199: SUCCESS; APK artifact `18428939374` (10,597,237 bytes).
 - RAVEN23 audited head: `92a9e1ec30c82c75339274f0dd70c4ba710f14ed`; Android #708 and Laravel Integration #304: SUCCESS.
 - Backend pre-Phase38 head: `19218be0468e4d3c5fd3a3e56f68e881cf80d090`; Docker #1129, Authentication #751, Pint #873 and Security #875: SUCCESS.
 - Backend Phase38 commits: `78662ca2c045c8276879c914474db24a33e29179` (safe prune log) and final head `680bac34a567e3b7136067e34ffbc90bd1a15c1c` (retention log regression test).
-- On the final Backend head, Authentication #753 passed. Docker #1131, Pint #875 and Security #877 were still running at report preparation; they must be checked before Phase38 can pass its source/CI gate.
+- On the final Backend head, Docker #1131, Authentication #753, Pint #875 and Security #877 all completed SUCCESS. Docker passed the restricted PostgreSQL role tests, Neon PostgreSQL 18 migration rehearsal, encrypted/full-schema backup/restore, non-root runtime, isolated HTTP 200 → 502 → 200 rollback rehearsal, SHA-bound provenance/SBOM and signed immutable release manifest. Release bundle artifact `18429727410`; synthetic backup/restore evidence artifact `18430190310`.
 
 ## Production deployment and database
 
@@ -28,15 +28,15 @@
 - A Render log showed the signed scheduler request returned HTTP 200 and the controller logged scheduler completion. That proves the scheduler endpoint ran, not that the diagnostics prune command itself executed.
 - The original prune command deleted expired records and emitted only Artisan output; it did not have a distinct app log. Therefore the specific scheduled execution was not independently observable in Render.
 - Repair committed to Backend `main`: the command now writes `Playback diagnostics retention completed.` with only `deleted_records` and `retention_days`. No user ID, event UUID, HMAC, payload or content metadata is logged.
-- The retention feature test now spies on that exact log event and asserts the safe metadata. Authentication #753 passed; Docker #1131, Pint #875 and Security #877 were still running at report preparation.
-- After the daily schedule executes on the deployed revision, verify the dedicated log record before marking this gate complete.
+- The retention feature test now spies on that exact log event and asserts the safe metadata. Docker #1131, Authentication #753, Pint #875 and Security #877 all passed on exact Backend SHA `680bac34a567e3b7136067e34ffbc90bd1a15c1c`.
+- The dedicated log record was not present in Render logs at audit time. Verify it after the next 04:20 UTC scheduled invocation before marking this gate complete.
 
 ## Remaining acceptance gates
 
-1. Complete Docker #1131, Pint #875 and Security #877 on Backend SHA `680bac34a567e3b7136067e34ffbc90bd1a15c1c`.
-2. Verify Render continues to report that exact revision as `live` after CI finishes.
+1. Backend Docker #1131, Authentication #753, Pint #875 and Security #877 are all SUCCESS on the exact Phase38 head.
+2. Render deploy `dep-dcs2iljncjis73cavrlg` is `live` on that exact revision; startup migration logs report `Nothing to migrate` and successful completion.
 3. Inspect Render logs after a scheduled 04:20 UTC invocation and confirm the dedicated retention-completed record appears.
-4. On a real test device, explicitly opt in; verify an authenticated report reaches Backend with only allow-listed fields; revoke; and confirm subsequent ingestion is rejected.
+4. Install the Phase37 RAVEN23 ARM64 APK on a real test device, explicitly opt in; verify an authenticated report reaches Backend with only allow-listed fields; revoke; and confirm subsequent ingestion is rejected.
 5. Verify the ADMIN page reads only privacy-safe aggregates and hides every metric/group for cohorts below ten distinct consenting users.
 
 ## Safety and change boundary

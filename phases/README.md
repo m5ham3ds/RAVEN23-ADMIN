@@ -19,24 +19,24 @@
 
 ## Current repository snapshot — 2 January 2027 (Phase37 CI accepted; Phase38 production rollout in progress)
 
-This section is authoritative for the current state. Earlier dated audit entries remain historical evidence and are not the current implementation snapshot.
+This section is authoritative for the current state. Older dated audit entries remain historical evidence and are not the current implementation snapshot.
 
-| Repository | Audited `main` head | Verified implementation / CI |
+| Repository | Latest verified source / documentation head | Verified implementation / CI |
 |---|---|---|
-| `m5ham3ds/RAVEN23-ADMIN` | `c998c9b0efcd7bcdd0062d21c1a57c8b435976d7` — Phase37 aggregate page and permission grant support. | Android CI #198 — **success**. |
-| `m5ham3ds/RAVEN23-BACKEND` | `680bac34a567e3b7136067e34ffbc90bd1a15c1c` — Phase38 retention-execution log and regression test. | Authentication #753 — **success**; Docker #1131, Pint #875 and Security #877 were still running at report preparation. Render deploy for this exact SHA is **live**. |
-| `m5ham3ds/RAVEN23` | `92a9e1ec30c82c75339274f0dd70c4ba710f14ed` — Phase37 privacy-safe diagnostics client and subsequent parser repair. | Android #708 and Laravel Integration #304 — **success**. |
+| `m5ham3ds/RAVEN23-ADMIN` | Feature code head `c998c9b0efcd7bcdd0062d21c1a57c8b435976d7`; Phase38 documentation sync `a9b159f7531875795a45dd98b89f094d381874be`. | Android CI #198 passed on the feature head; Android CI #199 passed on the documentation-sync head, including Flutter analysis/tests, ARM64 APK, package/ABI and signer checks. |
+| `m5ham3ds/RAVEN23-BACKEND` | `680bac34a567e3b7136067e34ffbc90bd1a15c1c` — Phase38 retention completion logging and regression test. | Docker #1131, Authentication #753, Pint #875 and Security #877 — **all SUCCESS** on the exact same SHA. Docker included Neon PG18 migration rehearsal, backup/restore, restricted roles, isolated rollback rehearsal and signed release evidence. Render deploy `dep-dcs2iljncjis73cavrlg` is **live** on this SHA. |
+| `m5ham3ds/RAVEN23` | `92a9e1ec30c82c75339274f0dd70c4ba710f14ed` — Phase37 diagnostics client and subsequent provider parser repair. | Android #708 and Laravel Integration #304 — **success**. |
 
 ### Verified current contracts
 
 - ADMIN authenticates the canonical RAVEN23 user through a separate MFA-protected ADMIN session. Ordinary user Sanctum tokens do not authorize ADMIN routes.
-- The current client includes user lifecycle actions, protected announcements, release lifecycle and grace-period controls, device block/restore/deletion, stable-device identity awareness, versioned app configuration, FCM campaign composition, System Health, read-only Billing & Finance, and the Phase37 Support & Playback Diagnostics aggregate page.
-- Phase37 is **source/CI accepted** across all three repositories. The client consent is explicit, installation-local and OFF by default; Backend ingest is authenticated, allow-listed, rate-limited, idempotent and retained for 30 days; ADMIN reads aggregates only under `support.playback.read`.
-- No support-ticket queue, raw event browser, account/device lookup, content-title view or individual stream identifier is part of Phase37.
+- The client includes user lifecycle actions, protected announcements, release lifecycle/grace-period controls, device block/restore/deletion, stable-device identity awareness, versioned app configuration, FCM campaign composition, System Health, read-only Billing & Finance and the Phase37 Support & Playback Diagnostics aggregate page.
+- Phase37 is **source/CI accepted** across all three repositories. Client consent is explicit, installation-local and OFF by default; Backend ingest is authenticated, allow-listed, rate-limited, idempotent and retained for 30 days; ADMIN reads aggregates only under `support.playback.read`.
+- Phase37 does not add support tickets, raw event browsing, account/device lookup or content-level diagnostics.
 - Phase35 System Health uses a dedicated `system.health.read` permission and reports unmeasured worker/scheduler/provider states honestly. Refresh is manual.
 - Phase36 Billing & Finance uses a dedicated `billing.read` permission and five read-only Backend resources. It does not mutate balances or settle payments.
-- Phase37 production database migrations 000037 and 000038 are recorded in Neon production (batch 16); both diagnostic tables and their indexes exist. The consent and event tables had zero rows at audit time, consistent with default-OFF consent.
-- Phase38 is verifying the live Render revision, a specific retention-prune execution log and the real Android opt-in → ingest → revoke → ADMIN aggregate flow. The live deploy and migration state are verified; the scheduled command evidence and real-device acceptance are still pending.
+- Neon production records both migrations 000037 and 000038 in batch 16; the diagnostic tables and expected indexes exist. Consent and event row counts were zero during the audit, consistent with default-OFF consent.
+- Phase38 has verified the deployed Render revision and migration state. The Backend now emits a privacy-safe completion log for the daily diagnostics prune command. The next scheduled-prune log and real-device opt-in/ingest/revocation acceptance remain open.
 
 ### Failure diagnosis and repairs
 
@@ -100,6 +100,16 @@ See [Phase36 scope](PHASE-36-BILLING-AND-FINANCE-ADMIN-CONSOLE-2027-01-01.md) an
 - [RAVEN23 Laravel HTTP Integration #290](https://github.com/m5ham3ds/RAVEN23/actions/runs/53167745891)
 
 CI acceptance does not prove deployment, live Render/Neon API verification, release publication or physical-device Google/Push flows. No production data, devices, secrets or infrastructure resources were changed during Phase35.
+
+### Phase38 final source/CI evidence — 2 January 2027
+
+- [ADMIN Android CI #199](https://github.com/m5ham3ds/RAVEN23-ADMIN/actions/runs/53210254001) — SUCCESS; APK artifact `18428939374` (`RAVEN23-ADMIN-arm64-v8a-apk`, 10,597,237 bytes).
+- [Backend Docker Validation #1131](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53209831899) — SUCCESS on `680bac34`.
+- [Backend Authentication #753](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53209831922) — SUCCESS.
+- [Backend Pint #875](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53209831936) — SUCCESS.
+- [Backend Security #877](https://github.com/m5ham3ds/RAVEN23-BACKEND/actions/runs/53209832060) — SUCCESS.
+- Render deploy `dep-dcs2iljncjis73cavrlg` is live on Backend SHA `680bac34a567e3b7136067e34ffbc90bd1a15c1c`.
+- Backend release bundle artifact: `18429727410`; synthetic backup/restore evidence artifact: `18430190310`.
 
 ## Historical read-only repository audit — 25 December 2026
 
