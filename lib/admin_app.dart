@@ -6221,7 +6221,7 @@ class _AdminSupportTicketsPageState extends State<_AdminSupportTicketsPage> {
                     Card(
                       margin: const EdgeInsets.only(bottom: 10),
                       child: ListTile(
-                        key: ValueKey('support-ticket-' + (ticket['id']?.toString() ?? '')),
+                        key: ValueKey('support-ticket-${ticket['id']?.toString() ?? ''}'),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         leading: const CircleAvatar(
                           backgroundColor: Color(0x22FF0000),
@@ -6425,7 +6425,7 @@ class _AdminSupportTicketDialogState extends State<_AdminSupportTicketDialog> {
                 const SizedBox(height: 6),
                 if (data['customer'] is Map)
                   Text(
-                    (data['customer']['name']?.toString() ?? '') + ' · ' + (data['customer']['email']?.toString() ?? ''),
+                    ${data['customer']['name'] ?? ''} · ${data['customer']['email'] ?? ''},
                     style: const TextStyle(color: _muted),
                   ),
                 const SizedBox(height: 8),

@@ -232,7 +232,7 @@ class _AdminSurfaceAdapter implements HttpClientAdapter {
       if (ticket != null) {
         final body = requests.last.data is Map ? (requests.last.data as Map)['message']?.toString() ?? '' : '';
         (ticket['messages'] as List<Map<String, dynamic>>).add({
-          'id': 'message-' + ((ticket['messages'] as List).length + 1).toString(),
+          'id': 'message-${(ticket['messages'] as List).length + 1}',
           'sender_type': 'admin',
           'sender_label': 'RAVEN23 Support',
           'body': body,
