@@ -1,6 +1,6 @@
 # RAVEN23-ADMIN phases and mandatory contract
 
-**Date:** 2027-01-01 (current-main reconciliation)  
+**Date:** 2027-01-02 (Phase38 production rollout reconciliation)  
 **Initial base:** `main` @ `d4e62ff7b36ccdb29956664290b79adb76fa9559`
 
 ## Working rules
@@ -17,30 +17,26 @@
 10. Validate formatting, analysis, focused tests, the selected single-ABI APK build, package/ABI identity, and CI before closing phases.
 
 
-## Current repository snapshot — 1 January 2027 (Phase37 source audit in progress; Phase36 accepted)
+## Current repository snapshot — 2 January 2027 (Phase37 CI accepted; Phase38 production rollout in progress)
 
-This section is authoritative for the current state. The original 25 December audit and earlier dated phase-status notes remain as historical evidence and are not the current implementation snapshot.
+This section is authoritative for the current state. Earlier dated audit entries remain historical evidence and are not the current implementation snapshot.
 
-| Repository | Current `main` | Verified implementation / CI |
+| Repository | Audited `main` head | Verified implementation / CI |
 |---|---|---|
-| `m5ham3ds/RAVEN23-ADMIN` | `6d032d51cc5a2be8602925d7748a5ba2b9fc20ac` — Phase36 acceptance + Phase37 audit docs. | ADMIN Android CI #188 and docs-sync CI #190 — **success**. Phase36 code SHA `a8e7e049`; ARM64 APK and signer checks passed. |
-| `m5ham3ds/RAVEN23-BACKEND` | `65af0bf54a1ffcac7039362c3c154bcd5cd9871c` — Phase36 API and acceptance reports. | Phase36 implementation SHA `1a347423`; Docker #1114/Auth #736/Pint #858/Security #860 — **all success**. Docs-head Docker #1115/Security #861 revalidation was in progress at the last check. |
-| `m5ham3ds/RAVEN23` | `c40a907e590efcbde6e5978e7ec782372ae9d5bd` (Phase80 report sync; implementation SHA `086afd960e50fdd86516d31065dba94fea476ff8`) | Android #694 and Laravel #290 on implementation SHA — **success**; report-only Android #695 was still building at last check. Phase37 is a source audit only; no client code change yet. |
+| `m5ham3ds/RAVEN23-ADMIN` | `c998c9b0efcd7bcdd0062d21c1a57c8b435976d7` — Phase37 aggregate page and permission grant support. | Android CI #198 — **success**. |
+| `m5ham3ds/RAVEN23-BACKEND` | `680bac34a567e3b7136067e34ffbc90bd1a15c1c` — Phase38 retention-execution log and regression test. | Authentication #753 — **success**; Docker #1131, Pint #875 and Security #877 were still running at report preparation. Render deploy for this exact SHA is **live**. |
+| `m5ham3ds/RAVEN23` | `92a9e1ec30c82c75339274f0dd70c4ba710f14ed` — Phase37 privacy-safe diagnostics client and subsequent parser repair. | Android #708 and Laravel Integration #304 — **success**. |
 
 ### Verified current contracts
 
 - ADMIN authenticates the canonical RAVEN23 user through a separate MFA-protected ADMIN session. Ordinary user Sanctum tokens do not authorize ADMIN routes.
-- Mobile navigation has no **More** destination. **إعدادات النظام** opens protected Runtime settings directly; local Settings remains accessible from the drawer.
-- Device deletion requires confirmation. Stable-fingerprint groups delete associated install UUID aliases, sessions, push subscriptions and access-control rows with an audit event. Legacy UUID-only devices remain individually scoped; blocked identity groups must be restored before deletion.
-- Published stable Android/Android TV releases feed the primary app's `config/bootstrap` update gate through Backend ReleasePolicy.
-- App-config publication uses a validated public allow-list and immutable revision history; secrets stay server-side.
-- Push campaigns are separate from in-app announcements. Safe production defaults remain `RAVEN23_PUSH_ENABLED=false` and `RAVEN23_PUSH_PROVIDER=none`; queue acceptance is not proof of phone receipt.
-- Phase35 adds a dedicated **System Health / صحة النظام** destination and protected `GET /api/v1/admin/system-health` endpoint. It measures the current ADMIN request, database/schema readiness, a temporary cache write/read probe, supported queue/outbox state and FCM configuration readiness. The dedicated `system.health.read` capability protects the endpoint and is delegatable.
-- Health states distinguish `healthy`, `degraded`, `critical`, `disabled`, `not_applicable` and `unmeasured`. Queue worker, scheduler and external providers are not inferred healthy without reliable heartbeat/probe evidence. Overall status becomes `unmeasured` while relevant checks remain unmeasured and no critical/degraded check takes precedence.
-- System Health uses manual refresh only; it does not poll continuously or keep free services awake.
-- Phase36 introduces a dedicated `billing.read` capability, separate from `dashboard.read`, and read-only `GET /api/v1/admin/billing/*` resources for overview, wallets, wallet transactions, Plus entitlements and subscription-event history. The API groups all totals by currency and is non-cached; it does not mutate balances or create financial events.
-- The ADMIN Billing & Finance page presents Overview, Wallets, Transactions and Plus tabs, consuming all five read endpoints. It displays only persisted ledger and entitlement data, and explicitly states that top-ups, payment settlement, coupon redemption and auto-renewal are unavailable in the current backend contract.
-- Phase37 starts with a source audit: there is no Support/Playback Diagnostics page or support-ticket API in ADMIN. Player diagnostics are not yet ingested by Backend; do not render sample/fake cases or raw individual events.
+- The current client includes user lifecycle actions, protected announcements, release lifecycle and grace-period controls, device block/restore/deletion, stable-device identity awareness, versioned app configuration, FCM campaign composition, System Health, read-only Billing & Finance, and the Phase37 Support & Playback Diagnostics aggregate page.
+- Phase37 is **source/CI accepted** across all three repositories. The client consent is explicit, installation-local and OFF by default; Backend ingest is authenticated, allow-listed, rate-limited, idempotent and retained for 30 days; ADMIN reads aggregates only under `support.playback.read`.
+- No support-ticket queue, raw event browser, account/device lookup, content-title view or individual stream identifier is part of Phase37.
+- Phase35 System Health uses a dedicated `system.health.read` permission and reports unmeasured worker/scheduler/provider states honestly. Refresh is manual.
+- Phase36 Billing & Finance uses a dedicated `billing.read` permission and five read-only Backend resources. It does not mutate balances or settle payments.
+- Phase37 production database migrations 000037 and 000038 are recorded in Neon production (batch 16); both diagnostic tables and their indexes exist. The consent and event tables had zero rows at audit time, consistent with default-OFF consent.
+- Phase38 is verifying the live Render revision, a specific retention-prune execution log and the real Android opt-in → ingest → revoke → ADMIN aggregate flow. The live deploy and migration state are verified; the scheduled command evidence and real-device acceptance are still pending.
 
 ### Failure diagnosis and repairs
 
@@ -58,15 +54,15 @@ This section is authoritative for the current state. The original 25 December au
 
 See [Phase36 scope](PHASE-36-BILLING-AND-FINANCE-ADMIN-CONSOLE-2027-01-01.md) and [Phase36 progress report](reports/PHASE-36-ADMIN-FINANCE-CONSOLE-PROGRESS-2027-01-01.md).
 
-### Phase37 — Support & Playback Diagnostics (IN_PROGRESS — source audit and privacy contract)
+### Phase37 — Support & Playback Diagnostics (COMPLETE / CI-ACCEPTED; production acceptance tracked in Phase38)
 
-- The ADMIN repository currently has no Support/Playback Diagnostics destination, no playback diagnostic endpoint and no user support-ticket workflow. No mock queue or seeded incident is to be shown.
-- The primary app's existing playback feedback/report events are sent to Mixpanel, not to the RAVEN23 Backend. This does not establish a Backend support data source.
-- Existing sampled playback events include content/channel identifiers in their legacy Mixpanel context. The ADMIN console must not query or display those raw events, URLs, session identifiers, account emails, tokens, credentials or free-form user search values.
-- The first implementation slice is an explicitly authorized, aggregate-only diagnostic console protected by a new dedicated `support.playback.read` permission. The permission is proposed here; it is not yet implemented or grantable.
-- The user-side sharing preference must be separate from Mixpanel analytics, explicit opt-in, default OFF and revocable. Do not silently mirror existing Mixpanel telemetry to Backend.
-- Support tickets are not part of this slice. A playback diagnostic report is not a support ticket and must not be shown with a ticket number or operator status.
-- The detailed ingest allow-list, retention, privacy and aggregate-query gates are in [Phase37 specification](PHASE-37-SUPPORT-AND-PLAYBACK-DIAGNOSTICS-2027-01-01.md) and [initial audit report](reports/PHASE-37-SUPPORT-PLAYBACK-DIAGNOSTICS-INITIAL-AUDIT-2027-01-01.md).
+- RAVEN23 includes a separate installation-local diagnostics preference, default OFF, persisted across restarts and independent from Mixpanel and account-state cloud sync. Revocation closes the upload gate immediately.
+- The client uses typed, bounded, allow-listed diagnostic events. Content identifiers, channel IDs, stream/subtitle URLs, account/device identities, raw exception text and Mixpanel property maps are excluded.
+- Backend includes authenticated consent and ingest routes, UUID idempotency, strict enum/size/time/rate validation, HMAC pseudonymization, 30-day event retention and minimum-cohort suppression.
+- ADMIN includes a dedicated **Support & Playback Diagnostics** page protected by `support.playback.read`. It reads only aggregate metrics, supports 7/30-day windows and hides all metrics and groups for suppressed cohorts.
+- Phase37 does not add support tickets, raw event browsing, account/device lookup or content-level diagnostics.
+- Source/CI acceptance is recorded in [ADMIN Phase37](PHASE-37-SUPPORT-AND-PLAYBACK-DIAGNOSTICS-2027-01-01.md), [Backend Phase37](https://github.com/m5ham3ds/RAVEN23-BACKEND/blob/main/phases/PHASE-37-PLAYBACK-DIAGNOSTICS-INGEST-AND-ADMIN-AGGREGATES-2027-01-01.md), and [RAVEN23 client Phase37](https://github.com/m5ham3ds/RAVEN23/blob/main/phases/PHASE-37-PLAYBACK-DIAGNOSTICS-CLIENT-CONSENT-AND-REPORTING-2027-01-01.md).
+- Phase37 source/CI acceptance does not prove deployment or physical-device behavior. Production rollout and live end-to-end acceptance are separate in Phase38.
 
 ### Current phase disposition
 
@@ -82,7 +78,8 @@ See [Phase36 scope](PHASE-36-BILLING-AND-FINANCE-ADMIN-CONSOLE-2027-01-01.md) an
 | 34 | CI accepted | Direct System settings navigation and confirmed device deletion; ADMIN CI #175. |
 | 35 | **CI accepted** | System Health API/dashboard, dedicated permission and honest unmeasured states; ADMIN CI #180 and Backend Docker/Auth/Pint/Security all passed. |
 | 36 | **COMPLETE / CI-ACCEPTED** | Read-only finance UI/API accepted. ADMIN #188/#190; Backend Docker #1114, Auth #736, Pint #858 and Security #860 all green on the implementation SHA. |
-| 37 | **IN_PROGRESS — AUDIT** | Support & Playback Diagnostics. Existing data is Mixpanel-only and sampled; no backend ingestion, admin data source or ticketing flow. Define explicit opt-in and privacy-safe aggregate data contract before implementation. |
+| 37 | **COMPLETE / CI-ACCEPTED** | Explicit consent, privacy-safe Backend ingest/retention, cohort suppression and permission-gated ADMIN aggregates passed their source/CI gates. Live device acceptance is tracked in Phase38. |
+| 38 | **IN_PROGRESS — PRODUCTION ACCEPTANCE** | Verify exact Render deploy, scheduled prune execution, real-device opt-in/ingest/revocation and privacy-safe ADMIN aggregates. No synthetic production telemetry. |
 
 ### Latest acceptance links
 
