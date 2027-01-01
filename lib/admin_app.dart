@@ -1704,13 +1704,6 @@ class _AdminShellState extends State<_AdminShell> {
       icon: Icons.account_balance_wallet_outlined,
     ),
     _AdminDestination(
-      titleAr: 'تشخيص التشغيل',
-      titleEn: 'Playback diagnostics',
-      endpoint: 'admin/support/playback/overview',
-      permission: 'support.playback.read',
-      icon: Icons.query_stats_outlined,
-    ),
-    _AdminDestination(
       titleAr: 'المستخدمون',
       titleEn: 'Users',
       endpoint: 'admin/users',
@@ -1765,6 +1758,13 @@ class _AdminShellState extends State<_AdminShell> {
       endpoint: 'admin/audit-logs',
       permission: 'audit.read',
       icon: Icons.history,
+    ),
+    _AdminDestination(
+      titleAr: 'تشخيص التشغيل',
+      titleEn: 'Playback diagnostics',
+      endpoint: 'admin/support/playback/overview',
+      permission: 'support.playback.read',
+      icon: Icons.query_stats_outlined,
     ),
     _AdminDestination(
       titleAr: 'الإعدادات',
@@ -2927,17 +2927,18 @@ class _AdminPlaybackDiagnosticsPageState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Text(
-                '$periodLabel $periodDays $dayUnit',
-                style: const TextStyle(color: _muted, fontSize: 12),
-              ),
+            Text(
+              '$periodLabel $periodDays $dayUnit',
+              style: const TextStyle(color: _muted, fontSize: 12),
             ),
+            const SizedBox(height: 4),
             Text(
               '$generatedLabel $generatedAt',
               style: const TextStyle(color: _muted, fontSize: 10),
+              softWrap: true,
             ),
           ],
         ),

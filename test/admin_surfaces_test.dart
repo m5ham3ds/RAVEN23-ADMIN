@@ -1778,7 +1778,7 @@ void main() {
         displayName: 'Support Reader',
         email: 'support-reader@example.test',
         role: 'administrator',
-        permissions: {'support.playback.read'},
+        permissions: {'dashboard.read', 'support.playback.read'},
       );
       await _mountAtPhoneWidth(tester, harness);
 
@@ -1821,7 +1821,7 @@ void main() {
         displayName: 'Support Reader',
         email: 'support-reader@example.test',
         role: 'administrator',
-        permissions: {'support.playback.read'},
+        permissions: {'dashboard.read', 'support.playback.read'},
       );
       harness.adapter.playbackDiagnostics = <String, dynamic>{
         'generated_at': '2027-01-01T16:30:00Z',
