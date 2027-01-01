@@ -1,0 +1,36 @@
+# Phase37 initial audit — Support & Playback Diagnostics — 1 January 2027
+
+**Status:** IN_PROGRESS — source audit complete; no implementation changes yet.
+
+## Repositories inspected
+
+- `m5ham3ds/RAVEN23-ADMIN`: current `main` and `lib/admin_app.dart`, navigation, protected destinations and phase records.
+- `m5ham3ds/RAVEN23-BACKEND`: current `main`, routes, models, migrations, existing operations health/queue telemetry and finance/admin controllers.
+- `m5ham3ds/RAVEN23`: current `main`, AnalyticsService, AutomaticStreamReport, StreamFeedbackService, StreamFeedbackSession, SettingsProvider and existing stream-feedback documentation/tests.
+
+## Findings
+
+- The player sends sampled reports and exit-survey events to Mixpanel via AnalyticsService; StreamFeedbackService explicitly says it has no Firestore documents or additional Backend.
+- The 20% automatic report is sent only on exit/disposal and only after at least five minutes of actual watched content. Failed starts and shorter sessions are excluded, including sessions that recorded errors but did not reach the watch threshold.
+- The 10% exit survey applies to eligible sessions only and uses a three-day installation cooldown; eligibility is at least 60 seconds watched or an observed playback/setup error.
+- Existing context can contain TMDB IDs, season/episode numbers and channel IDs. AnalyticsService also identifies authenticated users in Mixpanel. Existing raw event streams are therefore not suitable for an Admin event browser.
+- SettingsProvider has no separate opt-in setting for sending playback diagnostics to the RAVEN23 Backend. Mixpanel currently initializes with `optOutTrackingDefault: false`; this phase must not silently reuse that choice for a new first-party data destination.
+- Backend currently has no first-party player-diagnostics model, ingest route or aggregate ADMIN read API.
+- ADMIN currently has no diagnostic screen, no support-ticket model/API and no true ticket queue.
+
+## Decision
+
+Start with a separate explicit opt-in, default OFF, and a strict first-party allow-list. Backend should accept only bounded, typed diagnostic metrics and return aggregate data to an Admin page under a separate permission. Retention and cohort suppression are mandatory. Raw event-level rows, content identifiers, URLs, session identifiers, account/device identity, credentials and free-form text are excluded.
+
+## Next execution slice
+
+Implement and test the privacy contract first:
+1. client consent preference and consent UI;
+2. typed, redacted payload builder with negative tests;
+3. authenticated, rate-limited, idempotent Backend ingestion and retention;
+4. aggregate-only ADMIN API and permission;
+5. responsive Support & Playback Diagnostics page.
+
+No Phase37 source code, migration, production deployment or telemetry destination change was made during this audit.
+
+See the companion specifications in each repository's `phases/` folder.

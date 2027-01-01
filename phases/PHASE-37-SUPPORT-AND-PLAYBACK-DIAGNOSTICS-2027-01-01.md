@@ -1,0 +1,95 @@
+# Phase37 — Support & Playback Diagnostics
+
+- **Status:** IN_PROGRESS — cross-repository source audit and privacy/data-contract design only.
+- **Date:** 1 January 2027.
+- **Repositories:** RAVEN23-ADMIN, RAVEN23-BACKEND and RAVEN23.
+- **Previous accepted phase:** Phase36 Billing & Finance.
+- **Implementation status:** No Phase37 runtime code has been changed yet.
+
+## Goal
+
+Build a safe operational view of playback failures and user-reported playback issues. The source of truth must be a first-party Backend ingestion contract with explicit user consent, strict data minimization and bounded retention. The ADMIN must show meaningful aggregates, not copied Mixpanel user-event streams or fabricated support tickets.
+
+## Current-state audit
+
+1. RAVEN23 has an optional exit survey and a separate silent automatic playback report. Both currently write through AnalyticsService to Mixpanel. StreamFeedbackService explicitly documents that it has no Firestore collection or additional Backend.
+2. AutomaticStreamReport selects 20% of player routes, but emits only when observed content watch time reaches five minutes. It is sent at player exit/dispose, not at the five-minute mark. Failed starts, short watches and early failures do not create an automatic report. This sample cannot be treated as all sessions or used as the denominator of a true global failure rate.
+3. The optional survey selects 10% of eligible exits and uses a three-day per-installation cooldown. Eligibility is at least 60 seconds of observed playback or a playback/setup error. This is voluntary/sampled feedback, not a support-ticket queue or a representative population measure.
+4. StreamFeedbackContext currently includes media type/surface, provider, initial provider, source-switch count, quality and connection type, but can also include TMDB ID, season/episode numbers and live channel identifiers. Existing Mixpanel identity is linked to the user after authentication. These raw analytics payloads must not be surfaced in ADMIN or forwarded unfiltered to Backend.
+5. SettingsProvider contains no independent explicit consent preference for sharing playback diagnostics with the RAVEN23 Backend. Mixpanel initialization currently uses optOutTrackingDefault=false and automatic events enabled. This audit must not change that existing provider behavior.
+6. RAVEN23-BACKEND currently has no playback-diagnostic ingestion model/route/table or admin aggregate endpoint. Existing queue-worker telemetry is a separate operational signal, not player telemetry.
+7. RAVEN23-ADMIN currently has no Support/Playback Diagnostics destination and no support-ticket workflow.
+
+## Proposed phase architecture
+
+### Client consent and submission
+
+- Add a separate preference such as `sharePlaybackDiagnostics`, explicitly opt-in, default OFF and revocable at any time. Keep it independent from Mixpanel preferences and never infer consent from an authenticated session or from Mixpanel being enabled.
+- When disabled, the client must not submit diagnostic payloads to the RAVEN23 Backend.
+- When enabled, send only versioned, typed, allow-listed diagnostic fields. Derive application version/build/platform from existing trusted request headers where available rather than accepting arbitrary client strings.
+- Use bounded batching/flush work only while the app is already active; do not add a persistent worker, frequent polling or wake-up schedule solely for diagnostics.
+- A report submission is a diagnostic record, not a support ticket. This phase does not promise an agent response.
+
+### Ingest contract — draft, not yet implemented
+
+Proposed user-authenticated route: `POST /api/v1/diagnostics/playback`.
+
+Allow-list candidates:
+- schema version and client-generated UUID event ID (idempotency only);
+- enumerated event type: playback end/failure, subtitle failure or provider health result;
+- enumerated media type/surface/provider key;
+- stable sanitized reason category/code and coarse outcome;
+- bounded integer startup/watch/buffering durations, error count and source-switch count;
+- coarse network class only when consented;
+- trusted app version/build/platform from validated headers.
+
+Reject unknown keys, strings outside finite enums, negative or oversized metrics, nested arbitrary objects and oversized batches. Apply per-authenticated-account throttling and idempotent event acceptance. No raw exception text is accepted.
+
+### Explicitly forbidden data
+
+Never ingest or display:
+- stream, subtitle, manifest, proxy or scraper URLs;
+- HTTP headers, authorization values, API keys, cookies, tokens or session IDs;
+- email, username, stable device fingerprint or raw installation identifier;
+- title, TMDB ID, season/episode ID, channel ID, search query or any content locator;
+- unfiltered Mixpanel distinct ID, raw Mixpanel properties, stack traces or arbitrary exception text;
+- free-form feedback text in the first diagnostics slice.
+
+### Storage and privacy
+
+- Preserve the minimum data needed to aggregate service quality. Do not expose event-level or account-level rows to ADMIN.
+- If deduplication/distinct-user counts are required, use a keyed server-side pseudonymous value with a documented rotation/retention policy; never expose it in API responses. Otherwise aggregate without retaining a user identifier.
+- Draft retention target: delete raw diagnostic records within 30 days, with a tested scheduled purge and bounded query windows.
+- Suppress low-volume groups (proposed minimum cohort of 10 distinct consented users) to reduce re-identification risk.
+- Separate consent state from legacy Mixpanel tracking. Revocation must prevent future uploads; document treatment of already-received data and deletion requests.
+
+### ADMIN aggregate view
+
+Proposed dedicated permission: `support.playback.read` (must not imply dashboard/user/device/audit permissions).
+
+Proposed ADMIN page: **Support & Playback Diagnostics**:
+- aggregate playback-health outcomes and trends;
+- provider failure rates within the consenting cohort;
+- startup and buffering distributions;
+- subtitle failure category counts;
+- breakdown by app version/build, Android vs Android TV, media type and surface;
+- reporting coverage, consented-user denominator, date range and suppressed cohort notice.
+
+No user directory search, content title, channel identifier, individual event viewer or fake ticket queue is included. A future support-ticket system requires its own product/API phase and explicit user-submitted case workflow.
+
+## Acceptance gates before completion
+
+- [ ] Explicit opt-in defaults OFF, survives restart, is revocable, and is independent of Mixpanel.
+- [ ] Client does not upload when consent is OFF, user is logged out, or backend is unavailable; playback/navigation are never blocked by reporting failure.
+- [ ] Client allow-list strips all content IDs, URLs, raw exceptions, headers, tokens and user/device identities.
+- [ ] Backend feature tests reject missing consent, unauthorized requests, malformed/unknown keys, oversized payloads, replayed event IDs and rate-limit overflow.
+- [ ] Integration tests prove app version/build/platform are derived from validated headers and PII/secret fields are never persisted.
+- [ ] Retention and low-cohort suppression tests pass.
+- [ ] ADMIN endpoint has a separate server-enforced permission and returns aggregates only.
+- [ ] ADMIN Flutter tests prove the aggregate page renders true empty states, error states and suppressed groups without fabricated data.
+- [ ] Backend Docker/Auth/Pint/Security and ADMIN Android Analyze/Tests/ARM64/package/signature CI all pass on the accepted implementation SHAs.
+- [ ] Cross-repository HTTP contract tests prove the client/backend/admin contract end-to-end.
+
+## Current phase decision
+
+Phase37 is opened as an audit/specification phase. No runtime telemetry is being re-routed yet. Do not create Backend tables or ADMIN widgets until the client consent and exact allow-list are implemented and tested together.

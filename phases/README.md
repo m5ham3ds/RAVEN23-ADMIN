@@ -17,15 +17,15 @@
 10. Validate formatting, analysis, focused tests, the selected single-ABI APK build, package/ABI identity, and CI before closing phases.
 
 
-## Current repository snapshot — 1 January 2027 (Phase36 CI accepted)
+## Current repository snapshot — 1 January 2027 (Phase37 source audit in progress; Phase36 accepted)
 
 This section is authoritative for the current state. The original 25 December audit and earlier dated phase-status notes remain as historical evidence and are not the current implementation snapshot.
 
 | Repository | Current `main` | Verified implementation / CI |
 |---|---|---|
-| `m5ham3ds/RAVEN23-ADMIN` | `a8e7e04975e4e11eb8328f5f4e4ab963114020c4` — Phase36 Billing & Finance UI. | ADMIN Android CI #188 — **success**; format/analyze/unit tests, ARM64 APK, package/ABI/signature verification and artifact upload. Backend Docker #1114, Auth #736, Pint #858 and Security #860 — **all success** on Backend `1a34742360bb04821ff103e2a3a027a8553867a8`. |
-| `m5ham3ds/RAVEN23-BACKEND` | `65af0bf54a1ffcac7039362c3c154bcd5cd9871c` — Phase36 API and acceptance reports. | Implementation SHA `1a34742360bb04821ff103e2a3a027a8553867a8`; Docker #1114, Auth #736, Pint #858, Security #860 — **all success**. |
-| `m5ham3ds/RAVEN23` | `c40a907e590efcbde6e5978e7ec782372ae9d5bd` (Phase80 report sync; implementation SHA `086afd960e50fdd86516d31065dba94fea476ff8`) | Android CI #694 and Laravel Integration #290 on implementation SHA — **success**; report-only head triggered #695 and #291, with #291 **success** and #695 in progress at this snapshot. |
+| `m5ham3ds/RAVEN23-ADMIN` | `6d032d51cc5a2be8602925d7748a5ba2b9fc20ac` — Phase36 acceptance + Phase37 audit docs. | ADMIN Android CI #188 and docs-sync CI #190 — **success**. Phase36 code SHA `a8e7e049`; ARM64 APK and signer checks passed. |
+| `m5ham3ds/RAVEN23-BACKEND` | `65af0bf54a1ffcac7039362c3c154bcd5cd9871c` — Phase36 API and acceptance reports. | Phase36 implementation SHA `1a347423`; Docker #1114/Auth #736/Pint #858/Security #860 — **all success**. Docs-head Docker #1115/Security #861 revalidation was in progress at the last check. |
+| `m5ham3ds/RAVEN23` | `c40a907e590efcbde6e5978e7ec782372ae9d5bd` (Phase80 report sync; implementation SHA `086afd960e50fdd86516d31065dba94fea476ff8`) | Android #694 and Laravel #290 on implementation SHA — **success**; report-only Android #695 was still building at last check. Phase37 is a source audit only; no client code change yet. |
 
 ### Verified current contracts
 
@@ -40,6 +40,7 @@ This section is authoritative for the current state. The original 25 December au
 - System Health uses manual refresh only; it does not poll continuously or keep free services awake.
 - Phase36 introduces a dedicated `billing.read` capability, separate from `dashboard.read`, and read-only `GET /api/v1/admin/billing/*` resources for overview, wallets, wallet transactions, Plus entitlements and subscription-event history. The API groups all totals by currency and is non-cached; it does not mutate balances or create financial events.
 - The ADMIN Billing & Finance page presents Overview, Wallets, Transactions and Plus tabs, consuming all five read endpoints. It displays only persisted ledger and entitlement data, and explicitly states that top-ups, payment settlement, coupon redemption and auto-renewal are unavailable in the current backend contract.
+- Phase37 starts with a source audit: there is no Support/Playback Diagnostics page or support-ticket API in ADMIN. Player diagnostics are not yet ingested by Backend; do not render sample/fake cases or raw individual events.
 
 ### Failure diagnosis and repairs
 
@@ -57,6 +58,16 @@ This section is authoritative for the current state. The original 25 December au
 
 See [Phase36 scope](PHASE-36-BILLING-AND-FINANCE-ADMIN-CONSOLE-2027-01-01.md) and [Phase36 progress report](reports/PHASE-36-ADMIN-FINANCE-CONSOLE-PROGRESS-2027-01-01.md).
 
+### Phase37 — Support & Playback Diagnostics (IN_PROGRESS — source audit and privacy contract)
+
+- The ADMIN repository currently has no Support/Playback Diagnostics destination, no playback diagnostic endpoint and no user support-ticket workflow. No mock queue or seeded incident is to be shown.
+- The primary app's existing playback feedback/report events are sent to Mixpanel, not to the RAVEN23 Backend. This does not establish a Backend support data source.
+- Existing sampled playback events include content/channel identifiers in their legacy Mixpanel context. The ADMIN console must not query or display those raw events, URLs, session identifiers, account emails, tokens, credentials or free-form user search values.
+- The first implementation slice is an explicitly authorized, aggregate-only diagnostic console protected by a new dedicated `support.playback.read` permission. The permission is proposed here; it is not yet implemented or grantable.
+- The user-side sharing preference must be separate from Mixpanel analytics, explicit opt-in, default OFF and revocable. Do not silently mirror existing Mixpanel telemetry to Backend.
+- Support tickets are not part of this slice. A playback diagnostic report is not a support ticket and must not be shown with a ticket number or operator status.
+- The detailed ingest allow-list, retention, privacy and aggregate-query gates are in [Phase37 specification](PHASE-37-SUPPORT-AND-PLAYBACK-DIAGNOSTICS-2027-01-01.md) and [initial audit report](reports/PHASE-37-SUPPORT-PLAYBACK-DIAGNOSTICS-INITIAL-AUDIT-2027-01-01.md).
+
 ### Current phase disposition
 
 | Phase | Disposition | Notes |
@@ -70,7 +81,8 @@ See [Phase36 scope](PHASE-36-BILLING-AND-FINANCE-ADMIN-CONSOLE-2027-01-01.md) an
 | 33 | CI accepted | FCM campaign composer; production Push remains disabled pending owner configuration and physical receipt checks. |
 | 34 | CI accepted | Direct System settings navigation and confirmed device deletion; ADMIN CI #175. |
 | 35 | **CI accepted** | System Health API/dashboard, dedicated permission and honest unmeasured states; ADMIN CI #180 and Backend Docker/Auth/Pint/Security all passed. |
-| 36 | **COMPLETE / CI-ACCEPTED** | Read-only finance UI/API accepted. ADMIN #188; Backend Docker #1114, Auth #736, Pint #858 and Security #860 all green. Top-ups/payments/coupons/refunds/auto-renewal remain unavailable under Phase09/D-050/D-051. |
+| 36 | **COMPLETE / CI-ACCEPTED** | Read-only finance UI/API accepted. ADMIN #188/#190; Backend Docker #1114, Auth #736, Pint #858 and Security #860 all green on the implementation SHA. |
+| 37 | **IN_PROGRESS — AUDIT** | Support & Playback Diagnostics. Existing data is Mixpanel-only and sampled; no backend ingestion, admin data source or ticketing flow. Define explicit opt-in and privacy-safe aggregate data contract before implementation. |
 
 ### Latest acceptance links
 
