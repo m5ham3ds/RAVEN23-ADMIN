@@ -82,10 +82,13 @@ See [Phase36 scope](PHASE-36-BILLING-AND-FINANCE-ADMIN-CONSOLE-2027-01-01.md) an
 | 38 | ENGINEERING / DEPLOYMENT REVALIDATION | Frozen-clock test removes daily wait from CI; exact-head Backend and RAVEN23 workflows are still running. Natural scheduled log and real-device checks remain post-deploy field follow-up, not development blockers. |
 | 39 | COMPLETE / SOURCE-CI-PRODUCTION ACCEPTED | User-submitted tickets, owner isolation, permission-gated ADMIN inbox/replies/status, Phase39 migration deployed, and production tables verified empty. Physical-device support conversation remains a field check. |
 | 40 | COMPLETE / SOURCE-CI-DEPLOYMENT ACCEPTED | ADMIN support replies create private, generic in-app announcements through the existing RAVEN23 popup/read-receipt pipeline; no Push, email, Cron or worker. Physical-device popup/read-receipt remains a field check. |
+| 41 | OPEN — ADMIN STATUS-CHANGE NOTICES | Extend the existing in-app support notice path to valid ADMIN status transitions, without Push/email/workers. Backend and RAVEN23 only; ADMIN UI remains unchanged. |
 
 Phase39 specification: [User-Submitted Support Tickets & ADMIN Support Inbox](PHASE-39-USER-SUBMITTED-SUPPORT-TICKETS-AND-ADMIN-INBOX-2027-01-02.md).
 
 Phase40 specification and final acceptance: [Push-independent Support Reply Notices](PHASE-40-SUPPORT-TICKET-IN-APP-REPLY-NOTIFICATIONS-2027-01-02.md).
+
+Phase41 specification: [Push-independent Support Status Notices](PHASE-41-ADMIN-SUPPORT-STATUS-CHANGE-NOTICES-2027-01-02.md).
 
 Phase38 must not be called fully field-accepted until the natural scheduled log and owner-device consent/revocation check are observed. Those field checks do not block independent source development after exact-head CI and deployment gates pass.
 
