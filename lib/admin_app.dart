@@ -6382,130 +6382,180 @@ class _AdminSupportTicketDialogState extends State<_AdminSupportTicketDialog> {
   Widget build(BuildContext context) {
     final canReply = widget.controller.can('support.tickets.reply');
     final canManage = widget.controller.can('support.tickets.manage');
-    return AlertDialog(
-      title: Text(adminText(context, 'تفاصيل تذكرة الدعم', 'Support ticket details')),
-      content: SizedBox(
-        width: 640,
-        height: 520,
-        child: FutureBuilder<dynamic>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator(color: _accent));
-            }
-            if (snapshot.hasError) {
-              return Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(snapshot.error.toString()),
-                    const SizedBox(height: 12),
-                    TextButton(onPressed: _reload, child: Text(adminText(context, 'إعادة المحاولة', 'Retry'))),
-                  ],
-                ),
-              );
-            }
-            final root = _map(snapshot.data);
-            if (root['success'] == false) {
-              return Center(child: Text(root['message']?.toString() ?? 'Ticket unavailable'));
-            }
-            final data = _map(root['data']);
-            final rawMessages = data['messages'];
-            final messages = rawMessages is List
-                ? rawMessages.whereType<Map>().map(_map).toList(growable: false)
-                : <Map<String, dynamic>>[];
-            final status = data['status']?.toString() ?? 'open';
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  "${data['reference'] ?? ''} · ${data['subject'] ?? ''}",
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 6),
-                if (data['customer'] is Map)
-                  Text(
-                    "${data['customer']['name'] ?? ''} · ${data['customer']['email'] ?? ''}",
-                    style: const TextStyle(color: _muted),
-                  ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(child: Text(_statusLabel(context, status))),
-                    if (canManage && _validTransitions(status).isNotEmpty)
-                      DropdownButton<String>(
-                        value: null,
-                        hint: Text(adminText(context, 'تغيير الحالة', 'Change status')),
-                        items: [
-                          for (final option in _validTransitions(status))
-                            DropdownMenuItem(value: option, child: Text(_statusLabel(context, option))),
-                        ],
-                        onChanged: _busy ? null : (value) {
-                          if (value != null) _changeStatus(value);
-                        },
-                      ),
-                  ],
-                ),
-                const Divider(),
-                Expanded(
-                  child: messages.isEmpty
-                      ? Center(child: Text(adminText(context, 'لا توجد رسائل', 'No messages')))
-                      : ListView.separated(
-                          itemCount: messages.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 8),
-                          itemBuilder: (context, index) {
-                            final message = messages[index];
-                            final isAdmin = message['sender_type'] == 'admin';
-                            return Align(
-                              alignment: isAdmin ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
-                              child: Container(
-                                constraints: const BoxConstraints(maxWidth: 520),
-                                padding: const EdgeInsets.all(11),
-                                decoration: BoxDecoration(
-                                  color: isAdmin ? const Color(0x22FF0000) : _surface,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: _outline),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(message['sender_label']?.toString() ?? '', style: const TextStyle(color: _muted, fontSize: 11)),
-                                    const SizedBox(height: 5),
-                                    SelectableText(message['body']?.toString() ?? ''),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                ),
-                if (canReply && data['can_reply'] == true) ...[
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _message,
-                    minLines: 2,
-                    maxLines: 4,
-                    maxLength: 4000,
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(labelText: adminText(context, 'اكتب رد الدعم', 'Write a support reply')),
-                  ),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: FilledButton.icon(
-                      onPressed: _busy || _message.text.trim().length < 2 ? null : _reply,
-                      icon: const Icon(Icons.send),
-                      label: Text(adminText(context, 'إرسال الرد', 'Send reply')),
+    final viewport = MediaQuery.sizeOf(context);
+    final dialogWidth = (viewport.width - 24).clamp(240.0, 640.0).toDouble();
+    final dialogHeight = (viewport.height - 32).clamp(320.0, 720.0).toDouble();
+
+    return Dialog(
+      insetPadding: const EdgeInsets.all(12),
+      child: SizedBox(
+        width: dialogWidth,
+        height: dialogHeight,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                adminText(context, 'تفاصيل تذكرة الدعم', 'Support ticket details'),
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
                     ),
-                  ),
-                ],
-              ],
-            );
-          },
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(adminText(context, 'إغلاق', 'Close')),
+                ),
+              ),
+              Expanded(
+                child: FutureBuilder<dynamic>(
+                  future: _future,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState != ConnectionState.done) {
+                      return const Center(
+                        child: CircularProgressIndicator(color: _accent),
+                      );
+                    }
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(snapshot.error.toString()),
+                            const SizedBox(height: 12),
+                            TextButton(
+                              onPressed: _reload,
+                              child: Text(adminText(context, 'إعادة المحاولة', 'Retry')),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+
+                    final root = _map(snapshot.data);
+                    if (root['success'] == false) {
+                      return Center(
+                        child: Text(root['message']?.toString() ?? 'Ticket unavailable'),
+                      );
+                    }
+                    final data = _map(root['data']);
+                    final rawMessages = data['messages'];
+                    final messages = rawMessages is List
+                        ? rawMessages.whereType<Map>().map(_map).toList(growable: false)
+                        : <Map<String, dynamic>>[];
+                    final status = data['status']?.toString() ?? 'open';
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          "\${data['reference'] ?? ''} · \${data['subject'] ?? ''}",
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 6),
+                        if (data['customer'] is Map)
+                          Text(
+                            "\${data['customer']['name'] ?? ''}\n\${data['customer']['email'] ?? ''}",
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: _muted),
+                          ),
+                        const SizedBox(height: 8),
+                        Text(_statusLabel(context, status)),
+                        if (canManage && _validTransitions(status).isNotEmpty)
+                          DropdownButton<String>(
+                            isExpanded: true,
+                            value: null,
+                            hint: Text(adminText(context, 'تغيير الحالة', 'Change status')),
+                            items: [
+                              for (final option in _validTransitions(status))
+                                DropdownMenuItem(
+                                  value: option,
+                                  child: Text(_statusLabel(context, option)),
+                                ),
+                            ],
+                            onChanged: _busy
+                                ? null
+                                : (value) {
+                                    if (value != null) _changeStatus(value);
+                                  },
+                          ),
+                        const Divider(),
+                        Expanded(
+                          child: messages.isEmpty
+                              ? Center(
+                                  child: Text(adminText(context, 'لا توجد رسائل', 'No messages')),
+                                )
+                              : ListView.separated(
+                                  itemCount: messages.length,
+                                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                                  itemBuilder: (context, index) {
+                                    final message = messages[index];
+                                    final isAdmin = message['sender_type'] == 'admin';
+                                    return Align(
+                                      alignment: isAdmin
+                                          ? AlignmentDirectional.centerEnd
+                                          : AlignmentDirectional.centerStart,
+                                      child: Container(
+                                        width: double.infinity,
+                                        constraints: const BoxConstraints(maxWidth: 520),
+                                        padding: const EdgeInsets.all(11),
+                                        decoration: BoxDecoration(
+                                          color: isAdmin ? const Color(0x22FF0000) : _surface,
+                                          borderRadius: BorderRadius.circular(12),
+                                          border: Border.all(color: _outline),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              message['sender_label']?.toString() ?? '',
+                                              style: const TextStyle(color: _muted, fontSize: 11),
+                                            ),
+                                            const SizedBox(height: 5),
+                                            SelectableText(message['body']?.toString() ?? ''),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                        ),
+                        if (canReply && data['can_reply'] == true) ...[
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: _message,
+                            minLines: 2,
+                            maxLines: 4,
+                            maxLength: 4000,
+                            onChanged: (_) => setState(() {}),
+                            decoration: InputDecoration(
+                              labelText: adminText(context, 'اكتب رد الدعم', 'Write a support reply'),
+                            ),
+                          ),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: _busy || _message.text.trim().length < 2 ? null : _reply,
+                              icon: const Icon(Icons.send),
+                              label: Text(adminText(context, 'إرسال الرد', 'Send reply')),
+                            ),
+                          ),
+                        ],
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(adminText(context, 'إغلاق', 'Close'))),
-      ],
     );
   }
 }
