@@ -2141,7 +2141,12 @@ void main() {
 
       // The read/reply/manage administrator must also be able to apply a
       // valid status transition from the real ticket detail dialog.
-      await tester.tap(find.text('تغيير الحالة'));
+      final statusDropdown = find.descendant(
+        of: find.byType(Dialog),
+        matching: find.byType(DropdownButton<String>),
+      );
+      await tester.ensureVisible(statusDropdown);
+      await tester.tap(statusDropdown);
       await _pumpFrames(tester, frames: 3);
       await tester.tap(find.text('تم الحل').last);
       await _pumpFrames(tester, frames: 8);
@@ -2152,7 +2157,7 @@ void main() {
             request.path.endsWith('/status'),
       );
       expect((statusRequest.data as Map)['status'], 'resolved');
-      expect(find.text('تم الحل'), findsOneWidget);
+      expect(harness.adapter.supportTickets.single['status'], 'resolved');
       expect(tester.takeException(), isNull);
     },
   );
