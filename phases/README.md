@@ -17,15 +17,15 @@
 10. Validate formatting, analysis, focused tests, the selected single-ABI APK build, package/ABI identity, and CI before closing phases.
 
 
-## Current repository snapshot — 2 January 2027 (Phase39 accepted; Phase40 accepted; physical-device checks tracked separately)
+## Current repository snapshot — 2 January 2027 (Phase39–41 source/CI/deployment accepted; physical-device checks tracked separately)
 
 This section is authoritative for the current state. Older dated audit entries remain historical evidence and are not the current implementation snapshot.
 
 | Repository | Latest verified source / documentation head | Verified implementation / CI |
 |---|---|---|
-| `m5ham3ds/RAVEN23-ADMIN` | App code `bb35f2f059eef29ab1d9df485871630b93869c1a`; Phase39/40 governance docs current through this report commit. | Android CI #211 passed Phase39 ticket inbox/reply/status UI; docs CI #213 passed Phase40 specification on 29/29 steps. No ADMIN UI code change was needed for Phase40. |
-| `m5ham3ds/RAVEN23-BACKEND` | `17c9dc4fb6276ba931ba99c1534b8356c46fd0df`. | Authentication #766, Pint #888, Docker #1144 and Security #890 all SUCCESS. Render `dep-dcs6gcu7bikc73fdvphg` is LIVE; signed release bundle generated. |
-| `m5ham3ds/RAVEN23` | `55e7f8fd4e642a59a28f1e443c71236faeaa3a60`. | Laravel Integration #331 and ARM64 Android APK #735 both SUCCESS; APK artifact `18442101776` (45,281,798 bytes). Phase86 Stremio code and Phase40 in-app notice path are included. |
+| `m5ham3ds/RAVEN23-ADMIN` | App code `bb35f2f059eef29ab1d9df485871630b93869c1a`; governance/docs current through Phase41 acceptance report commit. | Android CI #211 accepted Phase39 ticket UI; Phase40 and Phase41 documentation CI #214/#215 both SUCCESS (29/29 steps each). ADMIN UI source is unchanged by Phase40/41. |
+| `m5ham3ds/RAVEN23-BACKEND` | `214a9bf783c4114440300686fe95537494415cb3`. | Authentication #768, Pint #890, Docker #1146 and Security #892 all SUCCESS. Render `dep-dcs6sbo473hc73fk7h6g` LIVE; signed release bundle `18443198126` generated. |
+| `m5ham3ds/RAVEN23` | `f5fb0fb601094f349d8b9bbbda41ead2a5699da6`. | Laravel Integration #333 and ARM64 Android APK #737 both SUCCESS; APK artifact `18443542948` (45,281,469 bytes), diagnostics artifact `18443842046`. Phase86 Stremio source and Phase40/41 in-app support notices are included. |
 
 ### Verified current contracts
 
@@ -82,7 +82,7 @@ See [Phase36 scope](PHASE-36-BILLING-AND-FINANCE-ADMIN-CONSOLE-2027-01-01.md) an
 | 38 | ENGINEERING / DEPLOYMENT REVALIDATION | Frozen-clock test removes daily wait from CI; exact-head Backend and RAVEN23 workflows are still running. Natural scheduled log and real-device checks remain post-deploy field follow-up, not development blockers. |
 | 39 | COMPLETE / SOURCE-CI-PRODUCTION ACCEPTED | User-submitted tickets, owner isolation, permission-gated ADMIN inbox/replies/status, Phase39 migration deployed, and production tables verified empty. Physical-device support conversation remains a field check. |
 | 40 | COMPLETE / SOURCE-CI-DEPLOYMENT ACCEPTED | ADMIN support replies create private, generic in-app announcements through the existing RAVEN23 popup/read-receipt pipeline; no Push, email, Cron or worker. Physical-device popup/read-receipt remains a field check. |
-| 41 | OPEN — ADMIN STATUS-CHANGE NOTICES | Extend the existing in-app support notice path to valid ADMIN status transitions, without Push/email/workers. Backend and RAVEN23 only; ADMIN UI remains unchanged. |
+| 41 | COMPLETE / SOURCE-CI-DEPLOYMENT ACCEPTED | Valid ADMIN ticket status transitions publish generic owner-only announcements in the existing RAVEN23 popup/read-receipt pipeline. Backend, app, ADMIN docs CI and Render are green; physical-device popup/read-receipt remains a field check. |
 
 Phase39 specification: [User-Submitted Support Tickets & ADMIN Support Inbox](PHASE-39-USER-SUBMITTED-SUPPORT-TICKETS-AND-ADMIN-INBOX-2027-01-02.md).
 
