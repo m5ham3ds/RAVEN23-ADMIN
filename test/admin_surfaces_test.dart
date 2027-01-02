@@ -2138,6 +2138,21 @@ void main() {
         'Our support team is checking this playback report.',
       );
       expect(find.text('Our support team is checking this playback report.'), findsOneWidget);
+
+      // The read/reply/manage administrator must also be able to apply a
+      // valid status transition from the real ticket detail dialog.
+      await tester.tap(find.text('تغيير الحالة'));
+      await _pumpFrames(tester, frames: 3);
+      await tester.tap(find.text('تم الحل').last);
+      await _pumpFrames(tester, frames: 8);
+      final statusRequest = harness.adapter.requests.lastWhere(
+        (request) =>
+            request.method == 'PATCH' &&
+            request.path.startsWith('admin/support/tickets/') &&
+            request.path.endsWith('/status'),
+      );
+      expect((statusRequest.data as Map)['status'], 'resolved');
+      expect(find.text('تم الحل'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
